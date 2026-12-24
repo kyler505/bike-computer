@@ -63,7 +63,11 @@ bool courseUp = true;
 uint32_t zoomHintAt = 0;
 uint32_t lastRideRefresh = 0;
 kycycle_ride::Recorder recorder;
+#ifdef KYCYCLE_USB_GPS
+History history("/sdcard/kycycle-simulated");
+#else
 History history("/sdcard/kycycle");
+#endif
 History::Entry historyEntry;
 History::Result historyResult = History::Result::Empty;
 StaticQueue_t queueStorage;
@@ -146,7 +150,11 @@ void setVisible(lv_obj_t *obj, bool visible) {
 }
 
 void updatePreRide(uint32_t now) {
+#ifdef KYCYCLE_USB_GPS
+  setStatus(rideStatus, hasReceiverFix(now) ? "Simulated GPS ready" : "Waiting for USB GPS");
+#else
   setStatus(rideStatus, hasReceiverFix(now) ? "GPS ready" : "Waiting for GPS");
+#endif
   setStatus(rideMetrics, storage.getSdLoaded() ? "microSD ready" : "Insert a microSD card");
 }
 

@@ -27,6 +27,8 @@ enum class GnssTransport : uint8_t {
   // polls it with Quectel's command/answer scheme (a request written to the
   // command address, its answer read from the data address).
   i2c = 2,
+  // Native USB CDC NMEA input on an explicitly selected development image.
+  usb = 3,
 };
 
 }  // namespace board

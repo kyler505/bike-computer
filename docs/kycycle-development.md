@@ -81,6 +81,29 @@ qualification from emulator results. Actual GNSS board build target:
 `WAVESHARE_AMOLED_175_GNSS_KYCYCLE`. Flashing requires physical model/serial
 verification and upstream's attested upload procedure.
 
+### Indoor GPS on a physical 1.75-G
+
+Use the USB GPS development image when the board cannot see satellites. It uses
+the real display, SD card, recorder and NMEA parser, but reads NMEA from the
+Mac over USB instead of polling the LC76G. Only this profile accepts USB
+GPS input; the normal physical and esp32sim profiles are unchanged.
+
+```sh
+cd esp32
+python3 tools/build_firmware.py WAVESHARE_AMOLED_175_GNSS_KYCYCLE_USB_GPS \
+  --device-name kycycle-175-gnss
+python3 tools/simulate_kycycle_gps.py --device-name kycycle-175-gnss
+```
+
+The feeder requires `pyserial` and can also locate the board by `--device-serial`.
+Close any serial monitor first. The device shows **Simulated GPS** on its maps.
+Use `--seconds 15` or Ctrl-C to stop the stream and exercise GPS loss. Simulated
+rides are stored separately on the microSD and don't appear in real ride
+History. The built-in ride passes through the Golden Gate map fixture; the
+matching map needs to be installed separately to see surrounding roads.
+
+Reflash `WAVESHARE_AMOLED_175_GNSS_KYCYCLE` to test the real receiver again.
+
 Use only synthetic routes in public Git/test fixtures. Keep personal ride GPX,
 credentials, SD images, firmware artifacts and raw capture logs local.
 Do not use the upstream hosted backend or release-signing infrastructure for

@@ -30,8 +30,13 @@ namespace gnss {
 // and FORCE_ON are not connected. No PMIC write is involved, so this variant
 // keeps the 1.75 read-only PMIC policy and gate.
 constexpr bool fitted = true;
+#ifdef KYCYCLE_USB_GPS
+constexpr GnssModule module = GnssModule::simulatedNmea;
+constexpr GnssTransport transport = GnssTransport::usb;
+#else
 constexpr GnssModule module = GnssModule::quectelLc76g;
 constexpr GnssTransport transport = GnssTransport::i2c;
+#endif
 // Seven-bit addresses of the receiver's I2C slave: requests are written to
 // the command address, their answers read from the data address.
 constexpr uint8_t i2cCommandAddress = 0x50;
@@ -43,7 +48,7 @@ constexpr uint8_t uart = 2;
 constexpr uint8_t rx = 18;
 constexpr uint8_t tx = 17;
 constexpr uint32_t baud = 115200;
-constexpr bool resetViaExpander = true;
+constexpr bool resetViaExpander = transport == GnssTransport::i2c;
 constexpr uint8_t resetExpanderPin = 7;
 }  // namespace gnss
 

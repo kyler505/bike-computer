@@ -498,6 +498,12 @@ for environment, target in kycycle_profiles.items():
     assert inherited_option(environment, "custom_firmware_target") == target
     assert inherited_option(environment, "board_build.partitions") == "partitions_remote_debug.csv"
 
+usb_gps_profile = "env:WAVESHARE_AMOLED_175_GNSS_KYCYCLE_USB_GPS"
+physical_kycycle = "env:WAVESHARE_AMOLED_175_GNSS_KYCYCLE"
+assert config.get(usb_gps_profile, "extends") == physical_kycycle
+assert inherited_option(usb_gps_profile, "custom_firmware_target") == "WAVESHARE_AMOLED_175_GNSS"
+assert inherited_option(usb_gps_profile, "board_build.partitions") == "partitions_remote_debug.csv"
+
 simulator_profile = "env:WAVESHARE_AMOLED_175_SIMULATOR"
 assert config.get(simulator_profile, "extends") == "env:WAVESHARE_AMOLED_175"
 assert inherited_option(simulator_profile, "custom_firmware_target") == "WAVESHARE_AMOLED_175"
@@ -508,10 +514,13 @@ for environment in config.sections():
     if environment.startswith("env:"):
         assert ("-DKYCYCLE_STANDALONE_UI=1" in inherited_option(
             environment, "build_flags"
-        )) == (environment in kycycle_profiles)
+        )) == (environment in kycycle_profiles or environment == usb_gps_profile)
         assert ("-DKYCYCLE_SIMULATED_GPS=1" in inherited_option(
             environment, "build_flags"
-        )) == (environment == "env:WAVESHARE_AMOLED_175_KYCYCLE")
+        )) == (environment in {"env:WAVESHARE_AMOLED_175_KYCYCLE", usb_gps_profile})
+        assert ("-DKYCYCLE_USB_GPS=1" in inherited_option(
+            environment, "build_flags"
+        )) == (environment == usb_gps_profile)
         assert ("-DBICINO_SIMULATOR_MAP_LAN=1" in inherited_option(
             environment, "build_flags"
         )) == (environment == simulator_profile)

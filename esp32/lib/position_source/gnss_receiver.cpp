@@ -24,7 +24,8 @@ namespace position_source::gnss_receiver {
 namespace {
 constexpr bool kUart = board::gnss::transport == board::GnssTransport::uart;
 constexpr bool kI2c = board::gnss::transport == board::GnssTransport::i2c;
-static_assert(kUart || kI2c, "a fitted receiver needs a transport");
+constexpr bool kUsb = board::gnss::transport == board::GnssTransport::usb;
+static_assert(kUart || kI2c || kUsb, "a fitted receiver needs a transport");
 
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 GnssStatus state;
@@ -123,10 +124,14 @@ void printBoot(const char *probeState) {
   char line[352] = {};
   size_t used = static_cast<size_t>(snprintf(
       line, sizeof(line), "BOOT_GNSS schema=1 fitted=1 module=%s transport=%s reset=%s ",
-      position_source::moduleName(), kUart ? "uart" : "i2c",
+      position_source::moduleName(), position_source::transportName(),
       board::gnss::resetViaExpander ? "expander" : "none"));
   if (used < sizeof(line)) {
-    if constexpr (kUart) {
+    if constexpr (kUsb) {
+      used += static_cast<size_t>(snprintf(
+          line + used, sizeof(line) - used, "baud=%lu ",
+          static_cast<unsigned long>(s.baud)));
+    } else if constexpr (kUart) {
       used += static_cast<size_t>(snprintf(
           line + used, sizeof(line) - used, "uart=%u rx=%u tx=%u baud=%lu ",
           static_cast<unsigned>(board::gnss::uart),
@@ -636,7 +641,40 @@ struct I2cTransport {
   }
 };
 
+#ifdef KYCYCLE_USB_GPS
+static_assert(kUsb);
+struct UsbTransport {
+  void begin(uint32_t) {
+    // setup() already owns Serial.begin(); this transport only reads CDC.
+    portENTER_CRITICAL(&mux);
+    state.portOpen = true;
+    state.baud = 115200;
+    portEXIT_CRITICAL(&mux);
+  }
+
+  uint32_t service(uint32_t, bool &locked) {
+    uint8_t chunk[128];
+    size_t size = 0;
+    for (size_t i = 0; i < sizeof(chunk) && !stopping(); ++i) {
+      const int byte = Serial.read();
+      if (byte < 0)
+        break;
+      if (byte == 0x05) {
+        // Serial ENQ identifies the development image without resetting it
+        // or feeding the query to the NMEA parser.
+        Serial.println("KYCYCLE_USB_GPS_READY 1");
+      } else {
+        chunk[size++] = static_cast<uint8_t>(byte);
+      }
+    }
+    locked = consume(chunk, size) != 0 || probeReported;
+    return size != 0 ? 0 : 20;
+  }
+};
+using Transport = UsbTransport;
+#else
 using Transport = std::conditional_t<kI2c, I2cTransport, UartTransport>;
+#endif
 Transport transport;
 
 void readerTask(void *) {

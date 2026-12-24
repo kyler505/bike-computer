@@ -83,6 +83,8 @@ const char *transportName() {
     return "uart";
   case board::GnssTransport::i2c:
     return "i2c";
+  case board::GnssTransport::usb:
+    return "usb";
   case board::GnssTransport::none:
     break;
   }
