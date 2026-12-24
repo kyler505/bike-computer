@@ -7,6 +7,9 @@
  */
 
 #include "mainScr.hpp"
+#ifdef KYCYCLE_STANDALONE_UI
+#include "kycyclePages.hpp"
+#endif
 #include "../../battery/battery.hpp"
 #include "../../power/power.hpp"
 #include "../../gps/gps.hpp"
@@ -816,10 +819,14 @@ static void setNavigationDistanceLabel(lv_obj_t *label,
 
 static void applyMapRotationForTile(tileName tile) {
   if (tile == MAP_GUIDANCE) {
+    bool courseUp = map_profile_protocol::guidanceCourseUp(
+        isGuidanceNavigating(), mapRenderSettings.mapNavigationRotationMode);
+#ifdef KYCYCLE_STANDALONE_UI
+    if (kycycle_pages::rideMapActive())
+      courseUp = kycycle_pages::rideMapCourseUp();
+#endif
     const Maps::RotationMode desiredMode =
-        map_profile_protocol::guidanceCourseUp(
-            isGuidanceNavigating(), mapRenderSettings.mapNavigationRotationMode)
-            ? Maps::ROT_COURSE_UP : Maps::ROT_NORTH_UP;
+        courseUp ? Maps::ROT_COURSE_UP : Maps::ROT_NORTH_UP;
     if (mapView.rotationMode != desiredMode) {
       mapView.rotationMode = desiredMode;
       if (desiredMode == Maps::ROT_NORTH_UP) {
@@ -913,13 +920,22 @@ static void prepareNextMapScreenRenderAhead(tileName current) {
         static_cast<unsigned long>(mapRenderProfileSignature));
 }
 
+static bool hasMapManeuver() {
+#ifdef KYCYCLE_STANDALONE_UI
+  // Kycycle owns the ride HUD and Free Map has no turn cues.
+  return false;
+#else
+  return hasCurrentNavigationData();
+#endif
+}
+
 static void updateMapGuidanceOverlay() {
   if (!mapGuidanceOverlay || !mapGuidanceStreet || !mapGuidanceArrow ||
       !mapGuidanceDistance) {
     return;
   }
 
-  const bool hasNavigationData = hasCurrentNavigationData();
+  const bool hasNavigationData = hasMapManeuver();
   if (navigation_content_mode::hidesMapGuidanceOverlay(hasNavigationData)) {
     setMapGuidanceStreet(mapGuidanceParts(), "", "", 0);
     setImageAngleIfChanged(mapGuidanceArrow, 0);
@@ -961,8 +977,7 @@ static void applyMapMemoryPresentation(bool waiting, bool blockPressure,
   const bool guidanceActive = activeTile == MAP_GUIDANCE;
   const bool hasGuidanceOverlay =
       guidanceActive &&
-      navigation_content_mode::showsMapGuidanceOverlay(
-          hasCurrentNavigationData());
+      navigation_content_mode::showsMapGuidanceOverlay(hasMapManeuver());
   const auto presentation = map_tile_transition::evaluateMemoryPressure(
       mapActive, guidanceActive, hasGuidanceOverlay, waiting,
       mapTileTransition.pending, mapView.hasPublishedMapFrame(),
@@ -1362,7 +1377,52 @@ void updateMap(lv_event_t *event) {
  *
  * @param event
  */
+#ifdef KYCYCLE_STANDALONE_UI
+struct RideMapZoom {
+  uint8_t level;
+  const char *name;
+};
+static constexpr RideMapZoom rideMapZooms[] = {{2, "Near"}, {3, "Medium"}, {4, "Far"}};
+static uint8_t rideMapZoomIndex = 1;
+
+static void handleRideMapTap(lv_event_t *event) {
+  static lv_point_t touchOrigin{};
+  static bool moved = false;
+  switch (lv_event_get_code(event)) {
+  case LV_EVENT_PRESSED:
+    lv_indev_get_point(lv_event_get_indev(event), &touchOrigin);
+    moved = false;
+    break;
+  case LV_EVENT_PRESSING: {
+    lv_point_t point;
+    lv_indev_get_point(lv_event_get_indev(event), &point);
+    if (abs(point.x - touchOrigin.x) + abs(point.y - touchOrigin.y) > 12)
+      moved = true;
+    break;
+  }
+  case LV_EVENT_SHORT_CLICKED:
+    if (!moved) {
+      rideMapZoomIndex = (rideMapZoomIndex + 1) % std::size(rideMapZooms);
+      const auto &preset = rideMapZooms[rideMapZoomIndex];
+      zoom = preset.level;
+      requestMapRender(map_render_policy::Reason::Zoom);
+      kycycle_pages::showRideZoomHint(preset.name);
+    }
+    break;
+  default: break;
+  }
+}
+#endif
+
 void scrollMapEvent(lv_event_t *event) {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (kycycle_pages::rideMapActive()) {
+    handleRideMapTap(event);
+    return;
+  }
+  if (kycycle_pages::freeMapActive())
+    return;
+#endif
   if (mapPinchOwnsInput()) {
     return;
   }
@@ -1762,6 +1822,10 @@ static void showMainTile(tileName tile) {
          (mapRenderAheadInstanceID == activeScreenInstanceID &&
           mapRenderAheadProfileSignature == mapRenderProfileSignature));
     zoom = currentMapStyleSettings().zoomLevel;
+#ifdef KYCYCLE_STANDALONE_UI
+    if (kycycle_pages::rideMapActive())
+      zoom = rideMapZooms[rideMapZoomIndex].level;
+#endif
     if (tile == MAP_GUIDANCE) {
       mapView.followGps = true;
     }
@@ -1965,8 +2029,7 @@ static void revealPendingMapTileIfReady() {
   lv_obj_clear_flag(mapTile, LV_OBJ_FLAG_HIDDEN);
 
   if (activeTile == MAP_GUIDANCE &&
-      navigation_content_mode::showsMapGuidanceOverlay(
-          hasCurrentNavigationData())) {
+      navigation_content_mode::showsMapGuidanceOverlay(hasMapManeuver())) {
     lv_obj_clear_flag(mapGuidanceOverlay, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(mapGuidanceOverlay);
   } else {
@@ -1984,6 +2047,10 @@ static void revealPendingMapTileIfReady() {
 }
 
 void showNextMainScreen() {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (kycycle_pages::returnFromMap())
+    return;
+#endif
   if (screen_configuration::isReady()) {
     const auto &document = screen_configuration::activeSnapshot().document;
     showScreenInstance(screen_configuration::nextEnabledInstanceIndex(
@@ -1994,6 +2061,10 @@ void showNextMainScreen() {
 }
 
 void showPreviousMainScreen() {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (kycycle_pages::returnFromMap())
+    return;
+#endif
   if (screen_configuration::isReady()) {
     const auto &document = screen_configuration::activeSnapshot().document;
     showScreenInstance(screen_configuration::previousEnabledInstanceIndex(
@@ -2002,6 +2073,10 @@ void showPreviousMainScreen() {
   }
   showMainTile(previousEnabledTile((tileName)activeTile));
 }
+
+#ifdef KYCYCLE_STANDALONE_UI
+void showKycycleNavigation() { showMainTile(MAP_GUIDANCE); }
+#endif
 
 void showConfiguredDefaultMainScreen() {
   if (screen_configuration::isReady()) {
@@ -2013,6 +2088,10 @@ void showConfiguredDefaultMainScreen() {
 }
 
 void applyDeviceScreenSettings() {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (kycycle_pages::rideMapActive() || kycycle_pages::freeMapActive())
+    return;
+#endif
   if (!isMainScreen || !mainScreen || !mapTile || !navTile || !rideStatsTile ||
       !batteryStatusTile || (world_radio_config::ENABLED && !worldRadioTile) ||
       (route_elevation_config::ENABLED && !elevationTile) ||
@@ -2182,6 +2261,24 @@ screen_configuration_protocol::ScreenActivationResult activateMainScreen(
  */
 void createMainScr() {
   mainScreen = lv_obj_create(NULL);
+#ifdef KYCYCLE_STANDALONE_UI
+  // Child objects bubble gestures to the screen rather than the map tile.
+  lv_obj_clear_flag(mainScreen, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_event_cb(mainScreen, [](lv_event_t *event) {
+    auto *input = lv_event_get_indev(event);
+    const auto direction = lv_indev_get_gesture_dir(input);
+    bool handled = false;
+    if (direction == LV_DIR_BOTTOM)
+      handled = kycycle_pages::returnFromMap();
+    else if (direction == LV_DIR_TOP)
+      handled = kycycle_pages::openRideData();
+    else if (direction == LV_DIR_LEFT || direction == LV_DIR_RIGHT)
+      handled = kycycle_pages::rideMapActive() ||
+                kycycle_pages::swipePage(direction == LV_DIR_LEFT);
+    if (handled)
+      lv_indev_wait_release(input);
+  }, LV_EVENT_GESTURE, nullptr);
+#endif
   lv_obj_set_style_bg_color(mainScreen, lv_color_black(), 0);
   lv_obj_set_style_bg_opa(mainScreen, LV_OPA_COVER, 0);
 

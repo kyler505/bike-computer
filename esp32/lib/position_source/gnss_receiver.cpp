@@ -11,6 +11,9 @@
 #include <atomic>
 
 #include "../gps/gps.hpp"
+#ifdef KYCYCLE_STANDALONE_UI
+#include "../gui/src/kycyclePages.hpp"
+#endif
 #include "../waveshare_board/i2c_bus.hpp"
 #include "../waveshare_board/tca9554.hpp"
 
@@ -309,10 +312,15 @@ void drainFixes() {
     // Observe every interval before coalescing the map mailbox. Expire
     // prior motion first so a long outage cannot join two moving runs.
     detector.tick(nowMs);
-    detector.observe({nowMs, fixValid, fixValid && parsed.valid.speed,
-                      parsed.valid.speed ? float(parsed.speed_kph()) : 0.0F,
-                      fixValid ? double(parsed.latitude()) : 0.0,
-                      fixValid ? double(parsed.longitude()) : 0.0});
+    const gnss_motion::Sample sample{
+        nowMs, fixValid, fixValid && parsed.valid.speed,
+        parsed.valid.speed ? float(parsed.speed_kph()) : 0.0F,
+        fixValid ? double(parsed.latitude()) : 0.0,
+        fixValid ? double(parsed.longitude()) : 0.0};
+    detector.observe(sample);
+#ifdef KYCYCLE_STANDALONE_UI
+    kycycle_pages::observeGnss(sample);
+#endif
     portENTER_CRITICAL(&mux);
     publishedMotion = detector.snapshot();
     ++state.fixes;
@@ -715,7 +723,7 @@ void begin() {
   portEXIT_CRITICAL(&mux);
   releaseReset();
 #if FIRMWARE_DIAGNOSTICS
-  if constexpr (kUart)
+  if constexpr (kUart && board::gnss::module != board::GnssModule::simulatedNmea)
     probeLines();
 #endif
   transport.begin(millis());

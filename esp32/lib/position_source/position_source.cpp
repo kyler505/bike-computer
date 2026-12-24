@@ -69,6 +69,8 @@ const char *moduleName() {
   switch (board::gnss::module) {
   case board::GnssModule::quectelLc76g:
     return "lc76g";
+  case board::GnssModule::simulatedNmea:
+    return "simulated-nmea";
   case board::GnssModule::none:
     break;
   }

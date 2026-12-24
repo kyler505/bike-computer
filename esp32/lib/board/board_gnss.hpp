@@ -15,6 +15,7 @@ enum class GnssModule : uint8_t {
   // sentence stream on a UART and on an I2C slave; the board data says which
   // one is wired.
   quectelLc76g = 1,
+  simulatedNmea = 2,
 };
 
 enum class GnssTransport : uint8_t {

@@ -31,6 +31,12 @@ constexpr int REFERENCE_TRACK_WIDTH_DENOMINATOR = 5;
 
 #endif
 
+#ifdef KYCYCLE_STANDALONE_UI
+constexpr uint16_t ROUTE_LINE_RGB565 = bicino_visual_style::rgb888ToRgb565(0xCEFA69);
+#else
+constexpr uint16_t ROUTE_LINE_RGB565 = ROUTE_BLUE_RGB565;
+#endif
+
 /** Muted reference-track width for a guidance line width, at least 2 px. */
 constexpr uint8_t referenceTrackLineWidth(uint8_t routeLineWidth) {
   return static_cast<uint8_t>(

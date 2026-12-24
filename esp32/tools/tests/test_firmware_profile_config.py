@@ -489,6 +489,15 @@ for environment, production_profile in personal_profiles.items():
     assert "-DDEVICE_REMOTE_DEBUG=1" not in flags
     assert inherited_option(environment, "board_build.partitions") == "partitions.csv"
 
+kycycle_profiles = {
+    "env:WAVESHARE_AMOLED_175_KYCYCLE": "WAVESHARE_AMOLED_175",
+    "env:WAVESHARE_AMOLED_175_GNSS_KYCYCLE": "WAVESHARE_AMOLED_175_GNSS",
+}
+for environment, target in kycycle_profiles.items():
+    assert config.get(environment, "extends") == f"env:{target}"
+    assert inherited_option(environment, "custom_firmware_target") == target
+    assert inherited_option(environment, "board_build.partitions") == "partitions_remote_debug.csv"
+
 simulator_profile = "env:WAVESHARE_AMOLED_175_SIMULATOR"
 assert config.get(simulator_profile, "extends") == "env:WAVESHARE_AMOLED_175"
 assert inherited_option(simulator_profile, "custom_firmware_target") == "WAVESHARE_AMOLED_175"
@@ -497,6 +506,12 @@ assert "-DMAP_STREAM_DEVELOPMENT_TRUST=1" in simulator_flags
 assert "-DDEVICE_REMOTE_DEBUG=1" not in simulator_flags
 for environment in config.sections():
     if environment.startswith("env:"):
+        assert ("-DKYCYCLE_STANDALONE_UI=1" in inherited_option(
+            environment, "build_flags"
+        )) == (environment in kycycle_profiles)
+        assert ("-DKYCYCLE_SIMULATED_GPS=1" in inherited_option(
+            environment, "build_flags"
+        )) == (environment == "env:WAVESHARE_AMOLED_175_KYCYCLE")
         assert ("-DBICINO_SIMULATOR_MAP_LAN=1" in inherited_option(
             environment, "build_flags"
         )) == (environment == simulator_profile)

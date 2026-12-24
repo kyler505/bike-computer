@@ -1064,6 +1064,11 @@ int main() {
 ''')
 
     def test_persistent_block_memory_pressure_conceals_stale_map_and_recovers(self):
+        maneuver = section(
+            "lib/gui/src/mainScr.cpp",
+            "static bool hasMapManeuver() {",
+            "static void updateMapGuidanceOverlay() {",
+        )
         presentation = section(
             "lib/gui/src/mainScr.cpp",
             "static void showMapMemoryNotice(bool visible) {",
@@ -1165,7 +1170,7 @@ void requestMapRender(map_render_policy::Reason) {
   mapView.isPosMoved = true;
   mapView.redrawMap = true;
 }
-''' + presentation + r'''  return false;
+''' + maneuver + presentation + r'''  return false;
 }
 int main() {
   // 1. Active MAP with a prior published frame: a single transient failure

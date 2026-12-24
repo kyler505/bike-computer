@@ -15,6 +15,7 @@ from device_registry import BOARD_FAMILIES
 from firmware_compile_cache import (
     GNSS_PARSER_LIBRARIES,
     GNSS_RECEIVER_TARGETS,
+    KYCYCLE_SIMULATOR_ENVIRONMENT,
     STACK_PROTECTED_LIBRARIES,
     is_gnss_receiver_environment,
     stack_protected_libraries,
@@ -229,7 +230,7 @@ class FirmwareCompileCacheTests(unittest.TestCase):
 
         self.assertEqual(set(sources), GNSS_PARSER_LIBRARIES)
         for environment in ("WAVESHARE_AMOLED_175_GNSS", "WAVESHARE_AMOLED_175_GNSS_PRODUCTION",
-                            "WAVESHARE_AMOLED_175_GNSS_REMOTE_DEBUG"):
+                            "WAVESHARE_AMOLED_175_GNSS_REMOTE_DEBUG", KYCYCLE_SIMULATOR_ENVIRONMENT):
             self.assertTrue(is_gnss_receiver_environment(environment), environment)
             self.assertEqual(stack_protected_libraries(environment), STACK_PROTECTED_LIBRARIES | GNSS_PARSER_LIBRARIES)
             for library, source in sources.items():
@@ -282,7 +283,9 @@ class FirmwareCompileCacheTests(unittest.TestCase):
             if not section.startswith("env:"):
                 continue
             environment = section[len("env:"):]
-            receiver = firmware_target(section) in GNSS_RECEIVER_TARGETS
+            build_flags = config.get(section, "build_flags", fallback="")
+            receiver = (firmware_target(section) in GNSS_RECEIVER_TARGETS or
+                        "-DKYCYCLE_SIMULATED_GPS=1" in build_flags)
             self.assertEqual(is_gnss_receiver_environment(environment), receiver, environment)
             receiver_profiles += int(receiver)
         self.assertGreater(receiver_profiles, 0)

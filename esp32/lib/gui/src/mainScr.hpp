@@ -73,6 +73,9 @@ void createMainScr();
 void toggleNavigationScreen();
 void togglePreviousNavigationScreen();
 void showConfiguredDefaultMainScreen();
+#ifdef KYCYCLE_STANDALONE_UI
+void showKycycleNavigation();
+#endif
 void applyDeviceScreenSettings();
 void applyDeviceScreenConfiguration();
 // Runs on the UI task. Reports the screen visible afterwards.

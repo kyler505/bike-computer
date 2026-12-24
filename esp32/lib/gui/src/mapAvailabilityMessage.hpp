@@ -12,8 +12,14 @@ constexpr uint32_t kBackground = 0x101820;
 // Only the LVGL task touches these objects. Their parent owns their lifetime.
 class Message {
 public:
-  void update(lv_obj_t *overlay, bool missingMap, bool sdPresent) {
-    if (!missingMap || !overlay) {
+  void update(lv_obj_t *overlay, bool missingMap, bool sdPresent,
+              bool waitingForPosition = false) {
+    State state = State::Hidden;
+    if (waitingForPosition)
+      state = State::WaitingForPosition;
+    else if (missingMap)
+      state = sdPresent ? State::NoCoverage : State::NoCard;
+    if (state == State::Hidden || !overlay) {
       if (root_ && !lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN))
         lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
       return;
@@ -40,22 +46,34 @@ public:
     } else {
       if (lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN))
         lv_obj_remove_flag(root_, LV_OBJ_FLAG_HIDDEN);
-      if (language_ == language && sdPresent_ == sdPresent)
+      if (language_ == language && state_ == state)
         return;
     }
-    // Resolve both lines against one published language snapshot, even if
-    // the BLE task receives another setting while we update the first line.
     language_ = language;
-    sdPresent_ = sdPresent;
-    lv_label_set_text_static(title_, i18n::tr(
-        sdPresent ? i18n::Text::MapNoMapForArea : i18n::Text::MapNoSdCard,
-        language));
-    lv_label_set_text_static(hint_, i18n::tr(
-        sdPresent ? i18n::Text::MapDownloadHint : i18n::Text::MapInsertSdHint,
-        language));
+    state_ = state;
+    auto title = i18n::Text::RideStatusGpsWaiting;
+    if (state == State::NoCard)
+      title = i18n::Text::MapNoSdCard;
+    else if (state == State::NoCoverage)
+      title = i18n::Text::MapNoMapForArea;
+    lv_label_set_text_static(title_, i18n::tr(title, language));
+
+    if (state == State::NoCard) {
+      lv_label_set_text_static(hint_, i18n::tr(i18n::Text::MapInsertSdHint, language));
+      lv_obj_remove_flag(hint_, LV_OBJ_FLAG_HIDDEN);
+#ifndef KYCYCLE_STANDALONE_UI
+    } else if (state == State::NoCoverage) {
+      lv_label_set_text_static(hint_, i18n::tr(i18n::Text::MapDownloadHint, language));
+      lv_obj_remove_flag(hint_, LV_OBJ_FLAG_HIDDEN);
+#endif
+    } else {
+      lv_obj_add_flag(hint_, LV_OBJ_FLAG_HIDDEN);
+    }
   }
 
 private:
+  enum class State { Hidden, WaitingForPosition, NoCard, NoCoverage };
+
   lv_obj_t *label(const lv_font_t *font, lv_color_t color) {
     auto *line = lv_label_create(root_);
     lv_obj_set_style_text_font(line, font, 0);
@@ -68,7 +86,7 @@ private:
   lv_obj_t *title_ = nullptr;
   lv_obj_t *hint_ = nullptr;
   i18n::Language language_ = i18n::Language::English;
-  bool sdPresent_ = false;
+  State state_ = State::Hidden;
 };
 
 } // namespace map_availability

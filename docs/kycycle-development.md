@@ -16,20 +16,13 @@ finish, optional auto-pause/resume, and duplicate, invalid or stale fix
 rejection. Recording requires an explicit start. A finished activity cannot be
 implicitly replaced.
 
-This module is **not yet wired into the ESP32 runtime or GUI**, does not write
-the SD card, and is not production-enabled. It does not replace Bicino's current
-phone/watch workout ownership. Follow-ups:
+The Kycycle development profiles feed the recorder from the physical receiver
+and save completed ride summaries on microSD. This does not save ride tracks,
+export FIT, or recover a recording interrupted before save. Ordinary Bicino
+profiles retain phone/watch workout ownership. Remaining recorder work:
 
-1. Expose an ordered immutable GNSS observation from the receiver to the single
-   UI/runtime owner; distinguish it from phone navigation messages.
-2. Add an SD-backed append/checkpoint log, recovery, timestamps and activity ID.
-   Only acknowledge Finish after a durable commit; prevent reset before saving.
-3. Connect the local recorder to start/pause/finish controls and settings,
-   enforce device ownership, and preserve the existing recording behavior of
-   upstream targets outside Kycycle's opt-in target.
-4. Implement the minimalist AMOLED sidebar and map, tap zoom and vertical
-   Control Center/data swipes using production LVGL components.
-5. Add direct BLE central HR, cadence/speed/power, FIT generation, and verified
+1. Add an SD-backed track journal with recovery and GNSS timestamps.
+2. Add direct BLE central HR, cadence/speed/power, FIT generation, and verified
    COROS/Strava sync flows.
 
 Host regression check:
@@ -46,21 +39,46 @@ of this fork.
 
 The sibling `esp32sim` repository provides a real firmware emulator for the
 ordinary 1.75-inch target, not confirmed support for the populated LC76G GPS
-variant. Build the ordinary target locally (no flashing) for emulator use:
+variant. Kycycle opens Home without a paired phone. Swipe left or right between
+**Home**, **History**, **Settings**, and **Free Map**. From Home, **Ride** opens
+the pre-ride screen; **Start Ride** records locally when a microSD card is mounted.
+The ride map opens heading-up and shows live GPS speed in mph. Tap the map
+to cycle Near, Medium and Far; dragging does not pan the riding map. Swipe
+down (or press BOOT) for **Control Center**: toggle the sidebar, switch to
+North up, or pause. Hold **Save** after pausing to keep a summary in **History**.
+Swipe up from the map for **Ride Data** (speed, moving time and distance).
+Use the opposite swipe to return from either page. The ride map shows turn
+cues only when guidance is available; standalone GPX courses are not yet supported.
+**Settings** saves display brightness on the device. **Free Map** follows the
+current position with no ride recording or turn prompts, and shows **Waiting
+for GPS** without a fix. Swipe down or press BOOT to return Home. Optional
+phone pairing still requires on-device confirmation. Existing Bicino profiles
+retain the original onboarding and map entry behavior.
+
+Build the Kycycle emulator profile locally. The firmware builder refuses to
+flash it to hardware:
 
 ```sh
 cd esp32
-python3 tools/build_firmware.py WAVESHARE_AMOLED_175
+python3 tools/build_firmware.py WAVESHARE_AMOLED_175_KYCYCLE
 ```
 
 Use the verified build output containing matching bootloader, partitions,
 firmware binary and unstripped ELF. Follow esp32sim's
 `examples/bicino175/README.md` for setup, bounded run, and live browser
-touch testing. Use a newer stable Rust toolchain if supported by the checkout;
+touch testing. To run the Golden Gate Bridge demo, boot with the upstream
+Golden Gate virtual SD fixture and pass
+`--emulator-arg=--uart1-tcp --emulator-arg=127.0.0.1:17502`. Then run
+`python3 esp32/tools/simulate_kycycle_gps.py` from this worktree. Free Map
+labels the simulated source; stopping the feed lets the fix expire normally.
+The emulator exercises live NMEA parsing and map following, not the LC76G
+or its physical I²C connection.
+
+Use a newer stable Rust toolchain if supported by the checkout;
 Rust 1.93.1 fails on its atomic API, while local 1.96.1 built the emulator.
 Never infer device GNSS, touch latency, SD timing, power or BLE radio
 qualification from emulator results. Actual GNSS board build target:
-`WAVESHARE_AMOLED_175_GNSS`. Flashing requires physical model/serial
+`WAVESHARE_AMOLED_175_GNSS_KYCYCLE`. Flashing requires physical model/serial
 verification and upstream's attested upload procedure.
 
 Use only synthetic routes in public Git/test fixtures. Keep personal ride GPX,

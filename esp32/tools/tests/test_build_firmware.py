@@ -50,7 +50,7 @@ from generated_sdkconfig import (
     GeneratedSdkconfigError,
     PRODUCTION_APPLICATION_RESERVE_BYTES,
     PRODUCTION_LAYOUT_SUFFIXES,
-    SIMULATOR_ENVIRONMENT,
+    SIMULATOR_ENVIRONMENTS,
     _execution_tree_sha256,
     WAVESHARE_PLATFORM_ARCHIVE_SHA256,
     WAVESHARE_PLATFORM_PACKAGES,
@@ -2582,17 +2582,19 @@ build_src_filter =
             build_firmware(self.project_dir, self.environment, runner=runner)
 
     def test_simulator_profile_is_attested_but_cannot_upload(self):
-        output = StringIO()
-        with redirect_stdout(output):
-            _print_provenance(
-                "FIRMWARE_BUILD_PROVENANCE",
-                SIMULATOR_ENVIRONMENT,
-                "a" * 40,
-                {"uploadEligible": False},
-            )
-        self.assertIn("uploadEligible=0", output.getvalue())
-        with self.assertRaisesRegex(BuildError, "simulator profile is build-only"):
-            upload_firmware(self.project_dir, SIMULATOR_ENVIRONMENT, "/dev/test")
+        for environment in sorted(SIMULATOR_ENVIRONMENTS):
+            with self.subTest(environment=environment):
+                output = StringIO()
+                with redirect_stdout(output):
+                    _print_provenance(
+                        "FIRMWARE_BUILD_PROVENANCE",
+                        environment,
+                        "a" * 40,
+                        {"uploadEligible": False},
+                    )
+                self.assertIn("uploadEligible=0", output.getvalue())
+                with self.assertRaisesRegex(BuildError, "simulator profile is build-only"):
+                    upload_firmware(self.project_dir, environment, "/dev/test")
 
     def test_provenance_emits_canonical_core_attestation_digest(self):
         output = StringIO()

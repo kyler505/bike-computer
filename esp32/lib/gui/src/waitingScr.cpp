@@ -12,6 +12,9 @@
 #include "../../images/src/bicino_logo.h"
 #include "battery.hpp"
 #include "mainScr.hpp"
+#ifdef KYCYCLE_STANDALONE_UI
+#include "kycyclePages.hpp"
+#endif
 #include "preConnectionIcons.hpp"
 #include "uiUpdatePolicy.hpp"
 #include "waitingScreenLayout.hpp"
@@ -238,7 +241,11 @@ void checkPendingMapTransition() {
     Serial.printf("UI: pending map transition noticed at %lu ms\n",
                   static_cast<unsigned long>(startMs));
     log_i("Transitioning from waiting screen to map...");
+#ifdef KYCYCLE_STANDALONE_UI
+    kycycle_pages::restore();
+#else
     loadMainScreen();
+#endif
     Serial.printf("UI: loadMainScreen completed in %lu ms\n",
                   static_cast<unsigned long>(millis() - startMs));
   }
@@ -332,16 +339,26 @@ void updateWaitingOwnershipStatus(
     isMainScreen = false;
     lv_screen_load(waitingScreen);
   }
+#ifdef KYCYCLE_STANDALONE_UI
+  // Optional pairing takes over the panel only until it finishes or is canceled.
+  if (lv_scr_act() == waitingScreen && mapReentryPolicy.allowsPendingMapEntry()) {
+    pendingTransitionToMap = true;
+  }
+#endif
 }
 
 bool noteNavigationInputForMapEntry() {
-  const bool shouldEnterMap =
-      mapReentryPolicy.noteNavigationInput(gpsReceivedFromApp);
+#ifdef KYCYCLE_STANDALONE_UI
+  gpsReceivedFromApp = true;
+  return false;
+#else
+  const bool shouldEnterMap = mapReentryPolicy.noteNavigationInput(gpsReceivedFromApp);
   gpsReceivedFromApp = true;
   if (shouldEnterMap) {
     pendingTransitionToMap = true;
   }
   return shouldEnterMap;
+#endif
 }
 
 bool isWaitingPairingComparisonVisible() {

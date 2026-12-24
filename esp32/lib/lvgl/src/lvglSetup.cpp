@@ -131,5 +131,11 @@ void loadMainScreen() {
       [&]() {
         mapView.centerOnGps(gps.gpsData.latitude, gps.gpsData.longitude);
       },
-      []() { showConfiguredDefaultMainScreen(); });
+      []() {
+#ifdef KYCYCLE_STANDALONE_UI
+        showKycycleNavigation();
+#else
+        showConfiguredDefaultMainScreen();
+#endif
+      });
 }

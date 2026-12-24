@@ -23,6 +23,7 @@ from firmware_build_identity import (
     firmware_git_identity,
     git_commit_source_date_epoch,
 )
+from firmware_compile_cache import KYCYCLE_SIMULATOR_ENVIRONMENT
 from partition_layouts import (
     APPLICATION_RESERVE_BYTES,
     Layout,
@@ -55,7 +56,10 @@ ESP_PARTITION_TYPE_APP = 0x00
 ESP_PARTITION_SUBTYPE_FACTORY = 0x00
 ESP_PARTITION_SUBTYPE_OTA_0 = 0x10
 WAVESHARE_MCU = "esp32s3"
-SIMULATOR_ENVIRONMENT = "WAVESHARE_AMOLED_175_SIMULATOR"
+SIMULATOR_ENVIRONMENTS = frozenset({
+    "WAVESHARE_AMOLED_175_SIMULATOR",
+    KYCYCLE_SIMULATOR_ENVIRONMENT,
+})
 WAVESHARE_MEMORY_TYPE = "qio_opi"
 WAVESHARE_PLATFORM_URL = (
     "https://github.com/pioarduino/platform-espressif32/releases/download/"
@@ -2591,7 +2595,7 @@ def record_generated_sdkconfig_defaults(
         "sourceIdentity": source_identity,
         "sourceDateEpoch": source_date_epoch,
         "buildTimestamp": build_timestamp,
-        "uploadEligible": environment != SIMULATOR_ENVIRONMENT,
+        "uploadEligible": environment not in SIMULATOR_ENVIRONMENTS,
         "coreCache": core_cache_status,
         **firmware_artifacts,
     }

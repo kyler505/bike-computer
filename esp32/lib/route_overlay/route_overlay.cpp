@@ -374,7 +374,7 @@ void RouteOverlay::drawSnapshot(
         line_rasterizer::drawFilledLine(
             surface.pixels, surface.width, surface.height,
             static_cast<uint32_t>(surface.stridePixels), x1, y1, x2, y2,
-            navigation_visual_style::ROUTE_BLUE_RGB565, lineWidth);
+            navigation_visual_style::ROUTE_LINE_RGB565, lineWidth);
       });
 }
 
@@ -406,14 +406,14 @@ void RouteOverlay::drawSnapshot(
           uint8_t lineWidth) {
         if (smoothEdges) {
           map_design_replay::smoothRoute(surface, x1, y1, x2, y2, lineWidth,
-                                         navigation_visual_style::ROUTE_BLUE_RGB565,
+                                         navigation_visual_style::ROUTE_LINE_RGB565,
                                          occlusion);
           return;
         }
         line_rasterizer::drawFilledLine(
             surface.pixels, surface.width, surface.height,
             static_cast<uint32_t>(surface.colorStridePixels), x1, y1, x2, y2,
-            navigation_visual_style::ROUTE_BLUE_RGB565, lineWidth);
+            navigation_visual_style::ROUTE_LINE_RGB565, lineWidth);
         line_rasterizer::drawFilledLine(
             surface.alpha, surface.width, surface.height,
             static_cast<uint32_t>(surface.alphaStrideBytes), x1, y1, x2, y2,
@@ -452,7 +452,7 @@ std::shared_ptr<const BakedRoute> RouteOverlay::bakeSnapshot(
   // original raster available to the live overlay.
   route->underlay.reserve(inkPixels);
   map_design_replay::compositeRouteInk(
-      surface, ink.get(), navigation_visual_style::ROUTE_BLUE_RGB565, occlusion,
+      surface, ink.get(), navigation_visual_style::ROUTE_LINE_RGB565, occlusion,
       [&](size_t index, uint16_t baseColor) {
         route->underlay.push_back({static_cast<uint32_t>(index), baseColor});
       });

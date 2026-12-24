@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "../../lib/kycycle_ride/standalone_ride.hpp"
+#include "../../lib/kycycle_ride/ride_history.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 using kycycle_ride::Phase;
 using kycycle_ride::Recorder;
@@ -14,6 +15,35 @@ static void feed(Recorder &r, uint32_t t, float mps, bool valid = true) {
   r.observe(sample(t, mps, valid), t);
 }
 static bool near(double a, double b) { return std::abs(a-b) < 0.01; }
+
+static void testSavedHistory() {
+  using kycycle_ride::History;
+  char root[] = "/tmp/kycycle-history-XXXXXX";
+  assert(::mkdtemp(root));
+  const std::string directory = std::string(root) + "/rides";
+  History history(directory.c_str());
+  History::Entry entry;
+  assert(history.read(History::Direction::Newest, 0, entry) == History::Result::Empty);
+  assert(history.save({Phase::Paused, 61000, 69500, 1610.4, 8.0F}));
+  assert(history.save({Phase::Paused, 92000, 96200, 804.8, 7.0F}));
+  const std::string pending = directory + "/pending";
+  assert(::mkdir(pending.c_str(), 0755) == 0);
+  assert(!history.save({Phase::Paused, 1000, 1000, 0, 0}));
+
+  History reopened(directory.c_str());
+  assert(reopened.read(History::Direction::Newest, 0, entry) == History::Result::Found);
+  assert(entry.id == 2 && entry.activeMs == 92000 && entry.distanceMeters == 805);
+  assert(reopened.read(History::Direction::Older, entry.id, entry) == History::Result::Found);
+  assert(entry.id == 1 && entry.activeMs == 61000 && entry.distanceMeters == 1610);
+  assert(reopened.read(History::Direction::Older, entry.id, entry) == History::Result::Empty);
+  assert(reopened.read(History::Direction::Newer, entry.id, entry) == History::Result::Found);
+  assert(entry.id == 2);
+  assert(::rmdir(pending.c_str()) == 0);
+  assert(::unlink((directory + "/1.ride").c_str()) == 0);
+  assert(::unlink((directory + "/2.ride").c_str()) == 0);
+  assert(::rmdir(directory.c_str()) == 0);
+  assert(::rmdir(root) == 0);
+}
 
 int main() {
   Recorder r;
@@ -69,6 +99,18 @@ int main() {
   feed(gapped,4000,0); feed(gapped,5000,0); feed(gapped,6000,0);
   assert(gapped.phase()==Phase::AutoPaused);
 
+  // Receiver delivery can trail capture; UI scheduling must not shift ride time.
+  Recorder queued;
+  assert(queued.start(1000));
+  for (uint32_t at = 1000; at <= 4000; at += 1000)
+    queued.observe(sample(at, 0), at + 800);
+  assert(queued.phase() == Phase::AutoPaused);
+  assert(queued.summary(4800).activeMs == 3000);
+  for (uint32_t at = 5000; at <= 7000; at += 1000)
+    queued.observe(sample(at, 5), at + 800);
+  assert(queued.phase() == Phase::Recording);
+  assert(queued.summary(7800).activeMs == 3800);
+
   // An observation captured before a manual resume must not bridge the pause.
   Recorder resumed;
   assert(resumed.start(1000));
@@ -86,5 +128,6 @@ int main() {
   feed(wrapped,UINT32_MAX-999,5); feed(wrapped,0,5);
   assert(near(wrapped.summary(0).distanceMeters,5));
   assert(wrapped.summary(0).activeMs==1000);
+  testSavedHistory();
   std::puts("Kycycle standalone recorder: all assertions passed");
 }

@@ -33,7 +33,7 @@ from firmware_compile_cache import (
 from generated_sdkconfig import (
     FLASH_PLAN_PORT_PLACEHOLDER,
     GeneratedSdkconfigError,
-    SIMULATOR_ENVIRONMENT,
+    SIMULATOR_ENVIRONMENTS,
     WAVESHARE_PLATFORM_ARCHIVE_SHA256,
     WAVESHARE_PLATFORM_ARCHIVE_SIZE,
     WAVESHARE_PLATFORM_PACKAGES,
@@ -2032,7 +2032,7 @@ def upload_firmware(
     resolver_runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> None:
     """Upload the exact verified images without asking PlatformIO to rebuild."""
-    if environment == SIMULATOR_ENVIRONMENT:
+    if environment in SIMULATOR_ENVIRONMENTS:
         raise BuildError("the simulator profile is build-only")
     project_dir = project_dir.resolve()
     _validate_environment(project_dir, environment)
@@ -2197,7 +2197,7 @@ def main(
     raw_arguments = tuple(sys.argv[1:] if argv is None else argv)
     args = _parse_args(raw_arguments)
     try:
-        if args.environment == SIMULATOR_ENVIRONMENT and (
+        if args.environment in SIMULATOR_ENVIRONMENTS and (
             args.upload_only
             or args.upload_port is not None
             or args.device_serial is not None
