@@ -8,6 +8,8 @@
 #include "globalGuiDef.h"
 #include "rideTelemetryPresenter.hpp"
 
+using RideViewModelProvider = ride_telemetry_presenter::ViewModel (*)();
+void setRideViewModelProvider(RideViewModelProvider provider);
 ride_telemetry_presenter::ViewModel currentRideViewModel();
 void rideTelemetryScr(_lv_obj_t *screen);
 void updateRideTelemetryEvent(lv_event_t *event);

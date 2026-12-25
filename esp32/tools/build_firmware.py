@@ -33,17 +33,34 @@ from firmware_compile_cache import (
 from generated_sdkconfig import (
     FLASH_PLAN_PORT_PLACEHOLDER,
     GeneratedSdkconfigError,
-    SIMULATOR_ENVIRONMENT,
+    SIMULATOR_ENVIRONMENTS,
     WAVESHARE_PLATFORM_ARCHIVE_SHA256,
     WAVESHARE_PLATFORM_ARCHIVE_SIZE,
     WAVESHARE_PLATFORM_PACKAGES,
     WAVESHARE_PLATFORM_PACKAGES_SHA256,
     WAVESHARE_PLATFORM_URL,
     core_input_key,
+    core_request_key,
     current_source_identity,
     prepare_generated_sdkconfigs,
     record_generated_sdkconfig_defaults,
     require_validated_generated_sdkconfig_defaults,
+    incremental_sdkconfigs_match,
+)
+from firmware_cache_stats import (
+    load_cache_json,
+    tree_stat_fingerprint,
+    write_cache_json,
+)
+from firmware_fast_build import (
+    FastBuildError,
+    create_fast_build_cache,
+    ensure_metadata_identity_files,
+    execute_fast_build,
+    load_fast_build_cache,
+    plan_fast_build,
+    refresh_fast_build_cache,
+    update_fast_build_state,
 )
 from firmware_build_identity import (
     FULL_GIT_SHA,
@@ -1193,6 +1210,7 @@ def _deterministic_build_environment(
             "OPEN_BIKE_PLATFORM_PACKAGES_SHA256": (
                 WAVESHARE_PLATFORM_PACKAGES_SHA256
             ),
+            "OPEN_BIKE_CAPTURE_BUILD_COMMANDS": "1",
         }
     )
     wheelhouse = os.environ.get("OPEN_BIKE_FIRMWARE_WHEELHOUSE")
@@ -1238,17 +1256,14 @@ def _reset_profile_platformio_store(
 def _select_profile_build_cache(
     project_dir: Path,
     environment: str,
-    phase: str,
     identity: str,
 ) -> Path:
-    if phase not in {"bootstrap", "application"}:
-        raise BuildError(f"invalid compiler-cache phase: {phase}")
     safe_identity = hashlib.sha256(identity.encode("utf-8")).hexdigest()
     relative = (
         Path(".pio/open-bike-build/platformio")
         / environment
         / "build-cache"
-        / phase
+        / "application"
         / safe_identity
     )
     selected = _ensure_private_directory(project_dir, relative)
@@ -1262,25 +1277,359 @@ def _application_build_cache_identity(
     source_identity: str,
     selected_core_input_key: str | None = None,
 ) -> str:
-    core_key = selected_core_input_key or core_input_key(project_dir, environment)
-    if core_key is None:
-        raise BuildError(
-            "cannot select the application compiler cache without an exact core input key"
-        )
     # SCons fingerprints the source, included headers and effective command.
     # Git metadata is scoped to firmware_metadata.cpp by prebuild.py.
-    # A source-only commit must not discard unrelated library objects.
-    return f"application-v2:{core_key}"
+    # The request key covers every core-producing input and is knowable before
+    # pioarduino generates sdkconfig sidecars, so the cold bootstrap pass and
+    # later core-cache-hit builds share one compiler-object namespace.
+    request_key = core_request_key(project_dir, environment)
+    if request_key is not None:
+        return f"application-v2:request:{request_key}"
+    if selected_core_input_key is not None:
+        return f"application-v2:core:{selected_core_input_key}"
+    return (
+        "application-v2:bootstrap:"
+        + _bootstrap_build_cache_identity(environment, source_identity)
+    )
+
+
+INCREMENTAL_STATE_SCHEMA = 1
+INCREMENTAL_REQUIRED_ARTIFACTS = (
+    "firmware.elf",
+    "firmware.bin",
+    "bootloader.bin",
+    "partitions.bin",
+)
+INCREMENTAL_EXCLUDED_PROJECT_DIRECTORIES = frozenset(
+    {".pio", "managed_components", ".dummy", ".git"}
+)
+
+
+def _project_source_fingerprint(project_dir: Path) -> str | None:
+    children = [
+        (entry.name, entry)
+        for entry in sorted(project_dir.iterdir(), key=lambda item: item.name)
+        if entry.name not in INCREMENTAL_EXCLUDED_PROJECT_DIRECTORIES
+    ]
+    return tree_stat_fingerprint(
+        tuple(children),
+        excluded_directories=frozenset({"__pycache__"}),
+    )
+
+
+def _incremental_state_path(project_dir: Path, environment: str) -> Path:
+    return (
+        project_dir
+        / ".pio/open-bike-build/incremental"
+        / environment
+        / "state.json"
+    )
+
+
+def _incremental_store_fingerprint(
+    project_dir: Path,
+    environment: str,
+    core_key: str | None,
+) -> str | None:
+    store_root = (
+        project_dir
+        / ".pio/open-bike-build/platformio"
+        / environment
+    )
+    roots: list[tuple[str, Path]] = [
+        ("packages", store_root / "packages"),
+        ("platforms", store_root / "platforms"),
+        ("tools", store_root / "tools"),
+        ("penv", store_root / "penv"),
+        ("libdeps", store_root / "libdeps" / environment),
+        ("managed_components", project_dir / "managed_components"),
+    ]
+    if core_key is not None:
+        roots.append(
+            (
+                "core_cache_entry",
+                project_dir
+                / ".pio/open-bike-build/core-cache"
+                / environment
+                / core_key,
+            )
+        )
+    return tree_stat_fingerprint(roots)
+
+
+def _load_incremental_state(
+    project_dir: Path, environment: str
+) -> dict[str, object] | None:
+    return load_cache_json(_incremental_state_path(project_dir, environment))
+
+
+def _write_incremental_state(
+    project_dir: Path,
+    environment: str,
+    verified_config: Path,
+    source_identity: str,
+) -> None:
+    try:
+        request_key = core_request_key(project_dir, environment)
+        core_key = core_input_key(project_dir, environment)
+        if request_key is None or core_key is None:
+            return
+        runtime = os.environ.get(PROVENANCE_ENV)
+        if not runtime:
+            return
+        store_fingerprint = _incremental_store_fingerprint(
+            project_dir, environment, core_key
+        )
+        source_fingerprint = _project_source_fingerprint(project_dir)
+        if store_fingerprint is None or source_fingerprint is None:
+            return
+        relative = Path(".pio/open-bike-build/incremental") / environment
+        _ensure_private_directory(project_dir, relative)
+        state = {
+            "schema": INCREMENTAL_STATE_SCHEMA,
+            "environment": environment,
+            "runtimeProvenanceSha256": hashlib.sha256(
+                runtime.encode("utf-8")
+            ).hexdigest(),
+            "coreRequestKey": request_key,
+            "coreInputKey": core_key,
+            "verifiedConfigSha256": _file_sha256(verified_config),
+            "storeFingerprint": store_fingerprint,
+            "sourceIdentity": source_identity,
+            "sourceFingerprint": source_fingerprint,
+        }
+    except (OSError, GeneratedSdkconfigError):
+        return
+    write_cache_json(_incremental_state_path(project_dir, environment), state)
+
+
+def _incremental_state_mismatch(
+    project_dir: Path,
+    environment: str,
+    state: dict[str, object],
+    verified_config: Path,
+) -> str | None:
+    try:
+        if (
+            state.get("schema") != INCREMENTAL_STATE_SCHEMA
+            or state.get("environment") != environment
+        ):
+            return "schema-or-environment"
+        runtime = os.environ.get(PROVENANCE_ENV)
+        if not runtime or state.get("runtimeProvenanceSha256") != (
+            hashlib.sha256(runtime.encode("utf-8")).hexdigest()
+        ):
+            return "runtime-provenance"
+        request_key = core_request_key(project_dir, environment)
+        core_key = core_input_key(project_dir, environment)
+        if request_key is None or core_key is None:
+            return "core-input-key-unavailable"
+        if state.get("coreRequestKey") != request_key:
+            return "core-request-key"
+        if state.get("coreInputKey") != core_key:
+            return "core-input-key"
+        if state.get("verifiedConfigSha256") != _file_sha256(verified_config):
+            return "verified-project-config"
+        if _project_source_fingerprint(project_dir) is None:
+            return "unsafe-project-source-tree"
+        if not incremental_sdkconfigs_match(
+            project_dir, environment, core_key
+        ):
+            return "generated-sdkconfig"
+        store_fingerprint = _incremental_store_fingerprint(
+            project_dir, environment, core_key
+        )
+        if (
+            store_fingerprint is None
+            or state.get("storeFingerprint") != store_fingerprint
+        ):
+            return "store-state"
+        build_dir = project_dir / ".pio" / "build" / environment
+        for name in INCREMENTAL_REQUIRED_ARTIFACTS:
+            path = build_dir / name
+            if path.is_symlink() or not path.is_file():
+                return f"missing-{name}"
+    except (OSError, GeneratedSdkconfigError) as error:
+        return f"error-{type(error).__name__}"
+    return None
+
+
+def _incremental_noop_matches(
+    project_dir: Path,
+    state: dict[str, object],
+    expected_identity: str,
+) -> bool:
+    if FULL_GIT_SHA.fullmatch(expected_identity) is not None:
+        return False
+    if state.get("sourceIdentity") != expected_identity:
+        return False
+    stored = state.get("sourceFingerprint")
+    if not isinstance(stored, str):
+        return False
+    try:
+        return stored == _project_source_fingerprint(project_dir)
+    except OSError:
+        return False
+
+
+def _incremental_state_matches(
+    project_dir: Path,
+    environment: str,
+    state: dict[str, object],
+    verified_config: Path,
+) -> bool:
+    reason = _incremental_state_mismatch(
+        project_dir, environment, state, verified_config
+    )
+    if reason is not None:
+        print(
+            f"FIRMWARE_INCREMENTAL_STATE schema=1 status=miss "
+            f"environment={environment} reason={reason}",
+            flush=True,
+        )
+        return False
+    return True
+
+
+def _fast_build_binding(
+    project_dir: Path,
+    environment: str,
+    verified_config: Path,
+) -> dict[str, object] | None:
+    request_key = core_request_key(project_dir, environment)
+    input_key = core_input_key(project_dir, environment)
+    runtime = os.environ.get(PROVENANCE_ENV)
+    if request_key is None or input_key is None or runtime is None:
+        return None
+    return {
+        "coreRequestKey": request_key,
+        "coreInputKey": input_key,
+        "runtimeProvenanceSha256": hashlib.sha256(
+            runtime.encode("utf-8")
+        ).hexdigest(),
+        "verifiedConfigSha256": _file_sha256(verified_config),
+    }
+
+
+def _fast_build_commands_path(
+    project_dir: Path, environment: str
+) -> Path:
+    return (
+        project_dir
+        / ".pio/open-bike-build/build-commands"
+        / environment
+        / "commands.json"
+    )
+
+
+def _prepare_fast_build_cache_after_platformio(
+    project_dir: Path,
+    environment: str,
+    verified_config: Path,
+    selected_core_key: str | None,
+    pio_command: str,
+) -> None:
+    """Capture PlatformIO commands once and keep the fast cache current."""
+    if (
+        FULL_GIT_SHA.fullmatch(
+            current_source_identity(project_dir, environment)
+        )
+        is not None
+    ):
+        return
+    binding = _fast_build_binding(project_dir, environment, verified_config)
+    if binding is None:
+        return
+    commands_path = _fast_build_commands_path(project_dir, environment)
+    store_fingerprint = _incremental_store_fingerprint(
+        project_dir, environment, selected_core_key
+    )
+    if store_fingerprint is None:
+        return
+    if refresh_fast_build_cache(
+        project_dir,
+        environment,
+        binding,
+        store_fingerprint,
+        commands_path,
+    ):
+        return
+    compile_commands_path = project_dir / "compile_commands.json"
+    if os.path.lexists(compile_commands_path) and (
+        compile_commands_path.is_symlink()
+        or not compile_commands_path.is_file()
+    ):
+        return
+    print(
+        "Capturing fast rebuild commands once (compiledb target)...",
+        flush=True,
+    )
+    command = (
+        pio_command,
+        "run",
+        "--project-conf",
+        str(verified_config),
+        "-e",
+        environment,
+        "-t",
+        "compiledb",
+    )
+    try:
+        result = subprocess.run(
+            command,
+            cwd=project_dir,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        print(
+            f"Fast rebuild command capture skipped: {error}",
+            flush=True,
+        )
+        return
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip().splitlines()
+        print(
+            "Fast rebuild command capture failed; using PlatformIO next time: "
+            + (detail[-1] if detail else "unknown error"),
+            flush=True,
+        )
+        return
+    if not compile_commands_path.is_file():
+        return
+    final_store_fingerprint = _incremental_store_fingerprint(
+        project_dir, environment, selected_core_key
+    )
+    created = (
+        final_store_fingerprint is not None
+        and create_fast_build_cache(
+            project_dir,
+            environment,
+            binding,
+            final_store_fingerprint,
+            compile_commands_path,
+            commands_path,
+        )
+    )
+    if compile_commands_path.exists() and not compile_commands_path.is_symlink():
+        try:
+            compile_commands_path.unlink()
+        except OSError:
+            pass
+    print(
+        "Fast rebuild command capture: "
+        + ("ready" if created else "unavailable"),
+        flush=True,
+    )
 
 
 def _bootstrap_build_cache_identity(
     environment: str, source_identity: str
 ) -> str:
-    # The final core key is not available until pioarduino emits its generated
-    # SDK configuration. Scope cold bootstrap objects to the exact source and
-    # pinned platform/package identities so a different core-producing input
-    # can never consume them. Cache-hit application builds use the reusable
-    # core key in their separate namespace below.
+    # Fallback namespace only when the request key cannot be computed (for
+    # example unsupported project-directory overrides). Scope it to the exact
+    # source and pinned platform/package identities so a different
+    # core-producing input can never consume those objects.
     return ":".join(
         (
             source_identity,
@@ -1741,48 +2090,144 @@ def build_firmware(
             verified_config,
         ):
             _remove_pioarduino_dummy(project_dir)
-            _remove_environment_build(project_dir, environment)
             _reset_profile_override_inputs(project_dir, environment)
-            try:
-                preserved_sdkconfigs = prepare_generated_sdkconfigs(
-                    project_dir, environment
-                )
-                if not preserved_sdkconfigs and restore_shared_core(project_dir, environment):
-                    preserved_sdkconfigs = prepare_generated_sdkconfigs(project_dir, environment)
-                selected_core_key = core_input_key(project_dir, environment)
-            except GeneratedSdkconfigError as error:
-                raise BuildError(str(error)) from error
-            if not preserved_sdkconfigs:
-                _reset_profile_platformio_store(project_dir, environment)
-                _seed_pinned_scons_package(
-                    project_dir,
-                    environment,
-                )
-                command = bootstrap_command
-            if preserved_sdkconfigs:
-                _select_profile_build_cache(
-                    project_dir,
-                    environment,
-                    "application",
-                    _application_build_cache_identity(
-                        project_dir,
-                        environment,
-                        expected_identity,
-                        selected_core_key,
-                    ),
-                )
-            else:
-                _select_profile_build_cache(
-                    project_dir,
-                    environment,
-                    "bootstrap",
-                    _bootstrap_build_cache_identity(
-                        environment, expected_identity
-                    ),
-                )
-            toolchain_ready_before_pass = _pioarduino_toolchain_bootstrap_ready(
+            incremental_state = _load_incremental_state(
                 project_dir, environment
             )
+            incremental_mode = (
+                incremental_state is not None
+                and _incremental_state_matches(
+                    project_dir,
+                    environment,
+                    incremental_state,
+                    verified_config,
+                )
+            )
+            incremental_noop = bool(
+                incremental_mode
+                and incremental_state is not None
+                and _incremental_noop_matches(
+                    project_dir,
+                    incremental_state,
+                    expected_identity,
+                )
+            )
+            if incremental_mode:
+                selected_core_key = core_input_key(project_dir, environment)
+                core_entry_exists = (
+                    selected_core_key is not None
+                    and os.path.lexists(
+                        project_dir
+                        / ".pio/open-bike-build/core-cache"
+                        / environment
+                        / selected_core_key
+                    )
+                )
+                preserved_sdkconfigs = (
+                    (project_dir / "sdkconfig.defaults",)
+                    if core_entry_exists
+                    else ()
+                )
+                command = (
+                    pio_command,
+                    "run",
+                    "--project-conf",
+                    str(verified_config),
+                    "-e",
+                    environment,
+                )
+                if FULL_GIT_SHA.fullmatch(expected_identity) is not None:
+                    # Clean builds keep the fresh-linker-map contract while
+                    # still reusing the core and unchanged compiler objects.
+                    for name in ("firmware.elf", "firmware.bin", "firmware.map"):
+                        artifact = firmware_elf.parent / name
+                        if artifact.is_symlink() or (
+                            os.path.lexists(artifact)
+                            and not artifact.is_file()
+                        ):
+                            raise BuildError(
+                                "refusing to replace unsafe incremental build "
+                                f"artifact: {artifact}"
+                            )
+                        try:
+                            artifact.unlink()
+                        except FileNotFoundError:
+                            pass
+            else:
+                _remove_environment_build(project_dir, environment)
+                try:
+                    preserved_sdkconfigs = prepare_generated_sdkconfigs(
+                        project_dir, environment
+                    )
+                    if not preserved_sdkconfigs and restore_shared_core(project_dir, environment):
+                        preserved_sdkconfigs = prepare_generated_sdkconfigs(project_dir, environment)
+                    selected_core_key = core_input_key(project_dir, environment)
+                except GeneratedSdkconfigError as error:
+                    raise BuildError(str(error)) from error
+                if not preserved_sdkconfigs:
+                    _reset_profile_platformio_store(project_dir, environment)
+                    _seed_pinned_scons_package(
+                        project_dir,
+                        environment,
+                    )
+                    command = bootstrap_command
+            _select_profile_build_cache(
+                project_dir,
+                environment,
+                _application_build_cache_identity(
+                    project_dir,
+                    environment,
+                    expected_identity,
+                ),
+            )
+            toolchain_ready_before_pass = (
+                True
+                if incremental_mode
+                else _pioarduino_toolchain_bootstrap_ready(
+                    project_dir, environment
+                )
+            )
+            fast_index = None
+            fast_plan = None
+            fast_binding = None
+            fast_store_fingerprint = None
+            if (
+                incremental_mode
+                and not incremental_noop
+                and FULL_GIT_SHA.fullmatch(expected_identity) is None
+                and environment.startswith(
+                    ("WAVESHARE_AMOLED_", "WAVESHARE_EPAPER_397")
+                )
+            ):
+                fast_binding = _fast_build_binding(
+                    project_dir, environment, verified_config
+                )
+                if fast_binding is not None:
+                    try:
+                        ensure_metadata_identity_files(
+                            project_dir,
+                            environment,
+                            expected_identity,
+                            os.environ["OPEN_BIKE_BUILD_TIMESTAMP"],
+                        )
+                    except (KeyError, FastBuildError) as error:
+                        raise BuildError(
+                            f"could not prepare fast build identity: {error}"
+                        ) from error
+                    fast_store_fingerprint = _incremental_store_fingerprint(
+                        project_dir, environment, selected_core_key
+                    )
+                    if fast_store_fingerprint is not None:
+                        fast_index = load_fast_build_cache(
+                            project_dir,
+                            environment,
+                            fast_binding,
+                            fast_store_fingerprint,
+                        )
+                    if fast_index is not None:
+                        fast_plan = plan_fast_build(
+                            project_dir, environment, fast_index
+                        )
             custom_core_bootstrap_ms = 0
             application_compile_ms = 0
             application_build_ms = 0
@@ -1796,16 +2241,62 @@ def build_firmware(
                 _consume_link_timing(project_dir, environment)
                 pass_started = time.monotonic()
                 _require_absent_pioarduino_project_artifacts(project_dir)
-                try:
+                fast_applied = False
+                fast_link_ms: int | None = None
+                if incremental_noop:
+                    print(
+                        "FIRMWARE_INCREMENTAL_STATE schema=1 status=noop "
+                        f"environment={environment}",
+                        flush=True,
+                    )
+                    result = subprocess.CompletedProcess(command, 0)
+                    pass_elapsed_ms = 0
+                elif (
+                    pass_number == 1
+                    and fast_plan is not None
+                    and fast_index is not None
+                ):
+                    candidates = len(fast_plan.get("entries", ()))
+                    print(
+                        "FIRMWARE_INCREMENTAL_STATE schema=1 status=fast "
+                        f"environment={environment} candidates={candidates}",
+                        flush=True,
+                    )
                     try:
-                        result = runner(command, cwd=project_dir)
-                    finally:
-                        _remove_pioarduino_project_artifacts(project_dir)
-                except OSError as error:
-                    raise BuildError(
-                        f"could not run {pio_command!r}: {error}"
-                    ) from error
-                pass_elapsed_ms = round((time.monotonic() - pass_started) * 1000)
+                        fast_evidence = execute_fast_build(
+                            project_dir,
+                            environment,
+                            fast_index,
+                            fast_plan,
+                        )
+                    except FastBuildError as error:
+                        raise BuildError(str(error)) from error
+                    result = subprocess.CompletedProcess(command, 0)
+                    pass_elapsed_ms = int(fast_evidence["elapsedMs"])
+                    fast_link_ms = int(fast_evidence["linkMs"])
+                    fast_applied = True
+                    print(
+                        "FIRMWARE_FAST_BUILD schema=1 "
+                        f"environment={environment} "
+                        f"compiled={fast_evidence['compiled']} "
+                        f"linked={int(bool(fast_evidence['linked']))} "
+                        f"compileMs={fast_evidence['compileMs']} "
+                        f"linkMs={fast_evidence['linkMs']}",
+                        flush=True,
+                    )
+                else:
+                    try:
+                        try:
+                            result = runner(command, cwd=project_dir)
+                        finally:
+                            _remove_pioarduino_project_artifacts(project_dir)
+                    except OSError as error:
+                        raise BuildError(
+                            f"could not run {pio_command!r}: {error}"
+                        ) from error
+                    pass_elapsed_ms = round(
+                        (time.monotonic() - pass_started) * 1000
+                    )
 
                 dummy_exists = os.path.lexists(project_dir / ".dummy")
                 real_target_finished = (
@@ -1817,6 +2308,11 @@ def build_firmware(
                     )
                 )
                 if dummy_exists and not real_target_finished:
+                    if incremental_mode:
+                        raise BuildError(
+                            "incremental build unexpectedly entered pioarduino "
+                            "custom-core bootstrap"
+                        )
                     custom_core_bootstrap_ms += pass_elapsed_ms
                     toolchain_ready_after_pass = (
                         _pioarduino_toolchain_bootstrap_ready(
@@ -1829,14 +2325,6 @@ def build_firmware(
                     ):
                         command = custom_core_command
                         toolchain_ready_before_pass = True
-                        _select_profile_build_cache(
-                            project_dir,
-                            environment,
-                            "application",
-                            _application_build_cache_identity(
-                                project_dir, environment, expected_identity
-                            ),
-                        )
                     else:
                         command = (
                             pio_command,
@@ -1845,14 +2333,6 @@ def build_firmware(
                             str(verified_config),
                             "-e",
                             environment,
-                        )
-                        _select_profile_build_cache(
-                            project_dir,
-                            environment,
-                            "application",
-                            _application_build_cache_identity(
-                                project_dir, environment, expected_identity
-                            ),
                         )
                     _remove_pioarduino_dummy(project_dir)
                     _remove_environment_build(project_dir, environment)
@@ -1889,15 +2369,6 @@ def build_firmware(
                         _remove_environment_build(project_dir, environment)
                         toolchain_ready_before_pass = True
                         command = custom_core_command
-                        if core_input_key(project_dir, environment) is not None:
-                            _select_profile_build_cache(
-                                project_dir,
-                                environment,
-                                "application",
-                                _application_build_cache_identity(
-                                    project_dir, environment, expected_identity
-                                ),
-                            )
                         print(
                             "Detected completed pioarduino toolchain bootstrap; "
                             "retrying the real firmware target.",
@@ -1908,7 +2379,11 @@ def build_firmware(
                         "PlatformIO exited with status "
                         f"{result.returncode} while building {environment}"
                     )
-                observed_link_ms = _consume_link_timing(project_dir, environment)
+                observed_link_ms = (
+                    fast_link_ms
+                    if fast_applied
+                    else _consume_link_timing(project_dir, environment)
+                )
                 bounded_link_ms = min(pass_elapsed_ms, observed_link_ms or 0)
                 link_ms += bounded_link_ms
                 application_compile_ms += pass_elapsed_ms - bounded_link_ms
@@ -1932,6 +2407,21 @@ def build_firmware(
                     _require_no_exception_library_objects(project_dir, environment)
                     _require_stack_protector_scope(project_dir, environment)
 
+                if (
+                    not fast_applied
+                    and runner is subprocess.run
+                    and FULL_GIT_SHA.fullmatch(expected_identity) is None
+                    and environment.startswith(
+                        ("WAVESHARE_AMOLED_", "WAVESHARE_EPAPER_397")
+                    )
+                ):
+                    _prepare_fast_build_cache_after_platformio(
+                        project_dir,
+                        environment,
+                        verified_config,
+                        selected_core_key,
+                        pio_command,
+                    )
                 attestation_started = time.monotonic()
                 try:
                     manifest_path = record_generated_sdkconfig_defaults(
@@ -1985,6 +2475,24 @@ def build_firmware(
                         "clean Waveshare build did not produce upload-eligible "
                         "core and generated-state attestation"
                     )
+                if (
+                    fast_applied
+                    and fast_index is not None
+                    and fast_store_fingerprint is not None
+                ):
+                    update_fast_build_state(
+                        project_dir,
+                        environment,
+                        fast_index,
+                        fast_store_fingerprint,
+                    )
+                if not incremental_noop:
+                    _write_incremental_state(
+                        project_dir,
+                        environment,
+                        verified_config,
+                        expected_identity,
+                    )
                 _print_provenance(
                     "FIRMWARE_BUILD_PROVENANCE",
                     environment,
@@ -2032,7 +2540,7 @@ def upload_firmware(
     resolver_runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> None:
     """Upload the exact verified images without asking PlatformIO to rebuild."""
-    if environment == SIMULATOR_ENVIRONMENT:
+    if environment in SIMULATOR_ENVIRONMENTS:
         raise BuildError("the simulator profile is build-only")
     project_dir = project_dir.resolve()
     _validate_environment(project_dir, environment)
@@ -2197,7 +2705,7 @@ def main(
     raw_arguments = tuple(sys.argv[1:] if argv is None else argv)
     args = _parse_args(raw_arguments)
     try:
-        if args.environment == SIMULATOR_ENVIRONMENT and (
+        if args.environment in SIMULATOR_ENVIRONMENTS and (
             args.upload_only
             or args.upload_port is not None
             or args.device_serial is not None

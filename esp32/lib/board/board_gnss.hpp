@@ -15,6 +15,7 @@ enum class GnssModule : uint8_t {
   // sentence stream on a UART and on an I2C slave; the board data says which
   // one is wired.
   quectelLc76g = 1,
+  simulatedNmea = 2,
 };
 
 enum class GnssTransport : uint8_t {
@@ -26,6 +27,8 @@ enum class GnssTransport : uint8_t {
   // polls it with Quectel's command/answer scheme (a request written to the
   // command address, its answer read from the data address).
   i2c = 2,
+  // Native USB CDC NMEA input on an explicitly selected development image.
+  usb = 3,
 };
 
 }  // namespace board

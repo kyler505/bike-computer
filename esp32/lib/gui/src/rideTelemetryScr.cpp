@@ -12,6 +12,7 @@
 #include "gps.hpp"
 #include "rideMetricTypography.hpp"
 #include "rideTelemetryLayout.hpp"
+#include "kycyclePageLayout.hpp"
 #include "rideTelemetryPresenter.hpp"
 #include "ride_stats_widget.hpp"
 #include "rideStatsFamily.hpp"
@@ -25,10 +26,13 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 extern Gps gps;
 
 namespace {
+
+constexpr uint32_t kAccentBlue = 0x0088FF;
 
 struct MetricLabels {
   lv_obj_t *title = nullptr;
@@ -49,6 +53,10 @@ struct ConfigurableSlotView {
 
 lv_obj_t *ridePage = nullptr;
 lv_obj_t *rideStatus = nullptr;
+lv_obj_t *rideRecordDot = nullptr;
+lv_obj_t *rideClock = nullptr;
+lv_obj_t *rideGps = nullptr;
+uint32_t rideClockUpdatedAtMs = 0;
 lv_obj_t *rideSpeedValue = nullptr;
 lv_obj_t *rideSpeedUnit = nullptr;
 MetricLabels rideHeartRate{};
@@ -82,6 +90,7 @@ ride_telemetry_layout::MetricPlacement rideMetricPlacement{};
 int8_t displayedMetricLayout = -1;
 bool rideStartWorkoutRequestPending = false;
 uint32_t rideStartWorkoutRequestStartedAtMs = 0;
+RideViewModelProvider rideViewModelProvider = nullptr;
 constexpr uint32_t START_WORKOUT_REQUEST_TIMEOUT_MS = 20000;
 using ConfigurableSlotViews =
     std::array<ConfigurableSlotView,
@@ -122,7 +131,8 @@ void setMetricTitleIfChanged(lv_obj_t *label, const char *text,
   lv_obj_set_size(label, rect.width,
                   ride_telemetry_layout::kMetricTitleLineHeight);
   const std::array<const lv_font_t *, 3> fonts = {
-      &lv_font_montserrat_18, (i18n::chinese() ? &lv_font_montserrat_16 : &lv_font_montserrat_14), (i18n::chinese() ? &lv_font_montserrat_16 : &lv_font_montserrat_12)};
+      &lv_font_montserrat_18, &lv_font_montserrat_16,
+      &lv_font_montserrat_14};
   const lv_font_t *selected = fonts.back();
   for (const auto *font : fonts) {
     if (lv_text_get_width(text, std::strlen(text), font, 0) <= rect.width - 4) {
@@ -168,6 +178,47 @@ void setMetricValueIfChanged(lv_obj_t *label, const char *text,
   }
   applyMetricText(label, text, rect, font, LV_TEXT_ALIGN_CENTER);
 }
+void setHeroValueAndUnit(lv_obj_t *valueLabel, const char *valueText,
+                         lv_obj_t *unitLabel, const char *unitText,
+                         const lv_font_t *sharedFont = nullptr) {
+  if (!valueLabel || !unitLabel || !valueText || !unitText || unitText[0] == '\\0')
+    return;
+  constexpr int32_t kGap = 8;
+  constexpr int32_t kUnitHeight = 22;
+  const int32_t unitWidth = lv_text_get_width(
+      unitText, static_cast<uint32_t>(std::strlen(unitText)),
+      &lv_font_montserrat_18, 0);
+  const int32_t maximumValueWidth =
+      rideLayout.hero.width - unitWidth - kGap - 4;
+  const lv_font_t *font = sharedFont;
+  if (font == nullptr ||
+      lv_text_get_width(valueText, static_cast<uint32_t>(std::strlen(valueText)),
+                        font, 0) > maximumValueWidth) {
+    font = ride_metric_typography::fontForText(
+        valueText, maximumValueWidth, rideLayout.hero.height,
+        ride_metric_typography::Role::Hero);
+  }
+  if (font == nullptr) {
+    valueText = "--";
+    font = ride_metric_typography::fontForText(
+        valueText, maximumValueWidth, rideLayout.hero.height,
+        ride_metric_typography::Role::Hero);
+  }
+  const int32_t valueWidth = lv_text_get_width(
+      valueText, static_cast<uint32_t>(std::strlen(valueText)), font, 0);
+  const auto placement = ride_telemetry_layout::makeHeroValueUnitLayout(
+      rideLayout.hero, valueWidth + 2, unitWidth, kUnitHeight, kGap);
+  applyMetricText(valueLabel, valueText, placement.value, font,
+                  LV_TEXT_ALIGN_LEFT);
+  lv_obj_set_pos(unitLabel, placement.unit.x, placement.unit.y);
+  lv_obj_set_size(unitLabel, placement.unit.width, placement.unit.height);
+  lv_obj_set_style_text_font(unitLabel, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_color(unitLabel, lv_color_hex(0x999999), 0);
+  lv_obj_set_style_text_align(unitLabel, LV_TEXT_ALIGN_LEFT, 0);
+  lv_label_set_long_mode(unitLabel, LV_LABEL_LONG_CLIP);
+  setLabelIfChanged(unitLabel, unitText);
+}
+
 
 void setHeartValue(lv_obj_t *label, lv_obj_t *heart, const char *text,
                    const ride_telemetry_layout::Rect &metric,
@@ -210,18 +261,62 @@ lv_obj_t *createPage(lv_obj_t *screen) {
 }
 
 lv_obj_t *createHeader(lv_obj_t *page) {
+  const bool round = ride_telemetry_layout::usesRoundScreenSafeArea(
+      rideLayout.screenWidth, rideLayout.screenHeight);
   lv_obj_t *status = lv_label_create(page);
-  lv_obj_set_size(status, rideLayout.status.width, rideLayout.status.height);
+  const ride_telemetry_layout::Rect statusRect =
+      round ? ride_telemetry_layout::Rect{133, 104, 216, 22}
+            : rideLayout.status;
+  lv_obj_set_size(status, statusRect.width, statusRect.height);
   lv_label_set_long_mode(status, LV_LABEL_LONG_CLIP);
-  lv_obj_set_pos(status, rideLayout.status.x, rideLayout.status.y);
+  lv_obj_set_pos(status, statusRect.x, statusRect.y);
+  lv_obj_set_style_text_align(status,
+                              round ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(status,
-      ride_telemetry_layout::usesRoundScreenSafeArea(
-          rideLayout.screenWidth, rideLayout.screenHeight)
-          ? (i18n::chinese() ? &lv_font_montserrat_16 : &lv_font_montserrat_14) : &lv_font_montserrat_18, 0);
-  lv_obj_set_style_text_color(status, lv_color_hex(0x66DD88), 0);
+      round ? &lv_font_montserrat_16 : &lv_font_montserrat_18, 0);
+  lv_obj_set_style_text_color(status, lv_color_hex(kAccentBlue), 0);
   lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_add_flag(status, LV_OBJ_FLAG_HIDDEN);
   lv_label_set_text_static(status, "");
+
+  rideRecordDot = nullptr;
+  if (round) {
+    rideRecordDot = lv_obj_create(page);
+    lv_obj_remove_style_all(rideRecordDot);
+    lv_obj_remove_flag(
+        rideRecordDot,
+        static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+    lv_obj_set_pos(rideRecordDot, 118, 111);
+    lv_obj_set_size(rideRecordDot, 8, 8);
+    lv_obj_set_style_radius(rideRecordDot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(rideRecordDot, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(rideRecordDot, lv_color_hex(0xFF504F), 0);
+    lv_obj_add_flag(rideRecordDot, LV_OBJ_FLAG_HIDDEN);
+  }
+
+  rideClock = nullptr;
+  rideGps = nullptr;
+  rideClockUpdatedAtMs = 0;
+  if (round) {
+    const int32_t halfWidth = rideLayout.status.width / 2;
+    rideClock = lv_label_create(page);
+    lv_obj_set_pos(rideClock, rideLayout.status.x, rideLayout.status.y);
+    lv_obj_set_size(rideClock, halfWidth, rideLayout.status.height);
+    lv_obj_set_style_text_font(rideClock, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(rideClock, lv_color_hex(0xAAB3AE), 0);
+    lv_obj_set_style_text_align(rideClock, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text_static(rideClock, "--:--");
+
+    rideGps = lv_label_create(page);
+    lv_obj_set_pos(rideGps, rideLayout.status.x + halfWidth,
+                   rideLayout.status.y);
+    lv_obj_set_size(rideGps, rideLayout.status.width - halfWidth,
+                    rideLayout.status.height);
+    lv_obj_set_style_text_font(rideGps, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(rideGps, lv_color_hex(0xAAB3AE), 0);
+    lv_obj_set_style_text_align(rideGps, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text_static(rideGps, LV_SYMBOL_GPS "0");
+  }
   return status;
 }
 
@@ -581,14 +676,23 @@ void updateConfigurableSlots(
       continue;
     const auto rect =
         ride_telemetry_layout::configurableSlotRect(rideLayout, index);
-    // Room for a translated title and its unit.
+    // Keep the hero unit attached to its value; secondary tiles retain their
+    // translated title and unit label.
     char title[64]{};
-    if (ride_stats_family::unitInTitle(index) && widget.unit[0] != '\0')
+    const bool inlineHeroUnit =
+        index == 0 &&
+        widget.kind == ride_stats_widget::PresentationKind::Scalar &&
+        widget.unit[0] != '\0';
+    if (inlineHeroUnit) {
+      std::snprintf(title, sizeof(title), "%s", widget.unit);
+    } else if (ride_stats_family::unitInTitle(index) &&
+               widget.unit[0] != '\0') {
       std::snprintf(title, sizeof(title),
                     i18n::tr(i18n::Text::RideTileTitleWithUnit), widget.title,
                     widget.unit);
-    else
+    } else {
       std::snprintf(title, sizeof(title), "%s", widget.title);
+    }
     setMetricTitleIfChanged(slot.labels.title, title,
                              index == 0 ? rideLayout.heroUnit : rect);
     lv_obj_clear_flag(slot.labels.title, LV_OBJ_FLAG_HIDDEN);
@@ -601,6 +705,10 @@ void updateConfigurableSlots(
     ride_stats_family::presentValue(
         {slot.labels.value, slot.heart, slot.sign}, index, widget,
         layout.slots[index], model, rideLayout, rect, sharedFonts[index]);
+    if (inlineHeroUnit) {
+      setHeroValueAndUnit(slot.labels.value, widget.value.data(),
+                          slot.labels.title, widget.unit, sharedFonts[index]);
+    }
   }
 }
 
@@ -706,7 +814,7 @@ void createAutomationPanel(lv_obj_t *page) {
   lv_obj_set_style_bg_opa(rideAutomationPanel, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(rideAutomationPanel, 2, 0);
   lv_obj_set_style_border_color(rideAutomationPanel,
-                                lv_color_hex(0x66DD88), 0);
+                                lv_color_hex(kAccentBlue), 0);
   lv_obj_set_style_pad_all(rideAutomationPanel, 12, 0);
   lv_obj_clear_flag(rideAutomationPanel, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -734,7 +842,7 @@ void createAutomationPanel(lv_obj_t *page) {
   lv_obj_set_style_bg_color(rideAutomationProgress,
                             lv_color_hex(0x26322D), LV_PART_MAIN);
   lv_obj_set_style_bg_color(rideAutomationProgress,
-                            lv_color_hex(0x66DD88), LV_PART_INDICATOR);
+                            lv_color_hex(kAccentBlue), LV_PART_INDICATOR);
 
   rideAutomationActions = lv_obj_create(rideAutomationPanel);
   lv_obj_remove_style_all(rideAutomationActions);
@@ -747,7 +855,7 @@ void createAutomationPanel(lv_obj_t *page) {
   dismissLabel = createAutomationAction(rideAutomationActions, i18n::tr(i18n::Text::RideDetectionNotNow), 0x777777,
                          rideDetectedDismissEvent);
   startRideLabel = createAutomationAction(rideAutomationActions,
-                         i18n::tr(i18n::Text::RideDetectionStartRide), 0x66DD88,
+                         i18n::tr(i18n::Text::RideDetectionStartRide), kAccentBlue,
                          rideDetectedStartEvent);
 
   lv_obj_add_flag(rideAutomationPanel, LV_OBJ_FLAG_HIDDEN);
@@ -767,7 +875,7 @@ void updateAutomationPanel(uint32_t nowMs) {
   char detailBuffer[192]{};
   bool showActions = false;
   bool showProgress = false;
-  uint32_t borderColor = 0x66DD88;
+  uint32_t borderColor = kAccentBlue;
   switch (snapshot.phase) {
   case ride_automation_runtime::UiPhase::StartCandidate:
     title = i18n::tr(i18n::Text::RideDetectionDetecting);
@@ -961,23 +1069,24 @@ void updateStatusLabel(lv_obj_t *label,
   setLabelIfChanged(label, statusText);
   if (!ride_telemetry_presenter::shouldShowStatus(model)) {
     lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+    if (rideRecordDot)
+      lv_obj_add_flag(rideRecordDot, LV_OBJ_FLAG_HIDDEN);
     return;
   }
   lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
-  lv_color_t color = lv_color_hex(0x66DD88);
-  if (model.stale || model.sessionState ==
-                         workout_telemetry_protocol::SessionState::Failed) {
-    color = lv_color_hex(0xFF6666);
-  } else if (model.sessionState ==
-                 workout_telemetry_protocol::SessionState::Paused ||
-             model.sessionState ==
-                 workout_telemetry_protocol::SessionState::Ending) {
-    color = lv_color_hex(0xFFCC55);
-  } else if (model.sessionState ==
-             workout_telemetry_protocol::SessionState::Ended) {
-    color = lv_color_hex(0x66CCFF);
+  if (rideRecordDot) {
+    lv_obj_clear_flag(rideRecordDot, LV_OBJ_FLAG_HIDDEN);
+    uint32_t dotColor = 0x7F8C96;
+    if (model.sessionState ==
+        workout_telemetry_protocol::SessionState::Running) {
+      dotColor = 0xFF504F;
+    } else if (model.sessionState ==
+               workout_telemetry_protocol::SessionState::Paused) {
+      dotColor = 0xF8CA82;
+    }
+    lv_obj_set_style_bg_color(rideRecordDot, lv_color_hex(dotColor), 0);
   }
-  lv_obj_set_style_text_color(label, color, 0);
+  lv_obj_set_style_text_color(label, lv_color_white(), 0);
 }
 
 void updateBottomMetric(
@@ -997,7 +1106,13 @@ void updateBottomMetric(
 
 } // namespace
 
+void setRideViewModelProvider(RideViewModelProvider provider) {
+  rideViewModelProvider = provider;
+}
+
 ride_telemetry_presenter::ViewModel currentRideViewModel() {
+  if (rideViewModelProvider != nullptr)
+    return rideViewModelProvider();
   const workout_telemetry::Snapshot workout =
       workout_telemetry_runtime::snapshot(millis());
   const auto gpsSource = gps_input_freshness::presentationSample(
@@ -1048,7 +1163,11 @@ void rideTelemetryScr(_lv_obj_t *screen) {
   lv_obj_set_style_text_font(rideSpeedUnit, &lv_font_montserrat_18, 0);
   lv_obj_set_style_text_color(rideSpeedUnit, lv_color_hex(0x999999), 0);
   lv_obj_set_style_text_align(rideSpeedUnit, LV_TEXT_ALIGN_CENTER, 0);
-  setMetricTitleIfChanged(rideSpeedUnit, "km/h", rideLayout.heroUnit);
+  setMetricTitleIfChanged(rideSpeedUnit,
+                          ride_telemetry_presenter::usesImperialUnits()
+                              ? "mph"
+                              : "km/h",
+                          rideLayout.heroUnit);
 
   rideHeartRate =
       createMetric(ridePage, i18n::tr(i18n::Text::RideHeartRate), rideLayout.metrics[0]);
@@ -1074,7 +1193,7 @@ void rideTelemetryScr(_lv_obj_t *screen) {
 
   rideStartWorkoutButton = lv_btn_create(rideStartWorkoutHitTarget);
   lv_obj_set_style_radius(rideStartWorkoutButton, 16, 0);
-  lv_obj_set_style_bg_color(rideStartWorkoutButton, lv_color_hex(0x66DD88), 0);
+  lv_obj_set_style_bg_color(rideStartWorkoutButton, lv_color_hex(kAccentBlue), 0);
   lv_obj_set_style_bg_opa(rideStartWorkoutButton, LV_OPA_COVER, 0);
   lv_obj_set_style_shadow_width(rideStartWorkoutButton, 0, 0);
   lv_obj_set_style_pad_all(rideStartWorkoutButton, 0, 0);
@@ -1139,6 +1258,26 @@ void updateRideTelemetryEvent(lv_event_t *) {
   const WorkoutStartRequestPresentation startWorkoutPresentation =
       bleNavServer.workoutStartRequestPresentation();
   const uint32_t nowMs = millis();
+  if (rideClock && static_cast<uint32_t>(nowMs - rideClockUpdatedAtMs) >= 1000) {
+    rideClockUpdatedAtMs = nowMs;
+    const time_t epoch = std::time(nullptr);
+    struct tm local{};
+    char clock[8];
+    if (epoch > 0 && localtime_r(&epoch, &local) != nullptr)
+      std::snprintf(clock, sizeof(clock), "%02u:%02u",
+                    static_cast<unsigned>(local.tm_hour),
+                    static_cast<unsigned>(local.tm_min));
+    else
+      std::snprintf(clock, sizeof(clock), "--:--");
+    setLabelIfChanged(rideClock, clock);
+    char gpsText[12];
+    const bool fix = gps.presentationSample.fresh(nowMs);
+    std::snprintf(gpsText, sizeof(gpsText), LV_SYMBOL_GPS "%u",
+                  fix ? static_cast<unsigned>(gps.gpsData.satellites) : 0U);
+    setLabelIfChanged(rideGps, gpsText);
+    lv_obj_set_style_text_color(
+        rideGps, lv_color_hex(fix ? kAccentBlue : 0xAAB3AE), 0);
+  }
   if (rideStartWorkoutRequestPending &&
       (model.usesWorkout ||
        startWorkoutPresentation !=
@@ -1175,9 +1314,9 @@ void updateRideTelemetryEvent(lv_event_t *) {
   const bool ended = model.usesWorkout &&
                      model.sessionState ==
                          workout_telemetry_protocol::SessionState::Ended;
-  setMetricTitleIfChanged(rideSpeedUnit,
-                          ended ? i18n::tr(i18n::Text::RideAverageSpeedUnit) : "km/h",
-                           rideLayout.heroUnit);
+  const char *speedUnit = ride_telemetry_presenter::usesImperialUnits()
+                              ? "mph"
+                              : "km/h";
   if (model.usesWorkout) {
     setMetricTitleIfChanged(rideHeartRate.title,
                              ended ? i18n::tr(i18n::Text::RideAverageHeartRate)
@@ -1191,8 +1330,7 @@ void updateRideTelemetryEvent(lv_event_t *) {
   } else {
     ride_telemetry_presenter::formatSpeed(model, value, sizeof(value));
   }
-  setMetricValueIfChanged(rideSpeedValue, value, rideLayout.hero,
-                           ride_metric_typography::Role::Hero);
+  setHeroValueAndUnit(rideSpeedValue, value, rideSpeedUnit, speedUnit);
   if (model.usesWorkout) {
     updateHeartRateMetric(model);
     updateZoneMetric(model);

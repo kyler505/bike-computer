@@ -1552,44 +1552,6 @@
         "source": "waitingScr.cpp:261 lv_font_montserrat_38; waitingScr.cpp:96-108 createLabel (fixed pos+size, LV_LABEL_LONG_WRAP, centred, clipped to box); waitingScreenLayout.hpp:47-91 makeLayout layout.welcomeHeadline={24,220,432,48} for epaper480x800 (height 48 / line 39)"
       }
     },
-    "RideAverageSpeedUnit": {
-      "round466": {
-        "font": 12,
-        "preferredFont": 18,
-        "x": 51,
-        "y": 104,
-        "width": 364,
-        "lines": 1,
-        "align": "center",
-        "centerX": 233,
-        "confidence": "exact",
-        "source": "legacy rideSpeedUnit rideTelemetryScr.cpp:1005-1011,1128 via setMetricTitleIfChanged rideTelemetryScr.cpp:115-133: label rect.width x 21 (kMetricTitleLineHeight), font 18 else 14 else 12 if width<=rect.width-4, then LV_LABEL_LONG_DOT; slot 0 title = layout.heroUnit = roundSafeBand(466,104,22)"
-      },
-      "rect410x502": {
-        "font": 12,
-        "preferredFont": 18,
-        "x": 2,
-        "y": 112,
-        "width": 406,
-        "lines": 1,
-        "align": "center",
-        "centerX": 205,
-        "confidence": "exact",
-        "source": "legacy rideSpeedUnit rideTelemetryScr.cpp:1005-1011,1128 via setMetricTitleIfChanged rideTelemetryScr.cpp:115-133: label rect.width x 21 (kMetricTitleLineHeight), font 18 else 14 else 12 if width<=rect.width-4, then LV_LABEL_LONG_DOT; slot 0 title = layout.heroUnit {0,112,410,24}"
-      },
-      "epaper480x800": {
-        "font": 12,
-        "preferredFont": 18,
-        "x": 26,
-        "y": 164,
-        "width": 428,
-        "lines": 1,
-        "align": "center",
-        "centerX": 240,
-        "confidence": "exact",
-        "source": "legacy rideSpeedUnit rideTelemetryScr.cpp:1005-1011,1128 via setMetricTitleIfChanged rideTelemetryScr.cpp:115-133: label rect.width x 21 (kMetricTitleLineHeight), font 18 else 14 else 12 if width<=rect.width-4, then LV_LABEL_LONG_DOT; slot 0 title = layout.heroUnit {24,164,432,24}"
-      }
-    },
     "RideDetectionDetail": {
       "round466": {
         "font": 14,
@@ -3040,21 +3002,6 @@
         "it": "ERRORE",
         "zh-Hans": "失败",
         "zh-Hant": "失敗"
-      }
-    },
-    {
-      "name": "RideAverageSpeedUnit",
-      "group": "RideStats",
-      "en": "average km/h",
-      "note": "Ride Stats screen. Caption under the average speed value on the older (non-workout) Ride Stats layout.",
-      "label": "RideAverageSpeedUnit",
-      "translations": {
-        "de": "Ø km/h",
-        "es": "media km/h",
-        "fr": "moy. km/h",
-        "it": "media km/h",
-        "zh-Hans": "平均 km/h",
-        "zh-Hant": "平均 km/h"
       }
     },
     {
@@ -5689,6 +5636,697 @@
       "note": "World Radio screen (diagnostics images only; stays English). Upper-case button that moves to the next station.",
       "label": "WorldRadioNext",
       "translations": {}
+    },
+    {
+      "name": "KycycleHomeTitle",
+      "group": "Kycycle",
+      "en": "HOME",
+      "note": "Kycycle home screen title.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "START",
+        "es": "INICIO",
+        "fr": "ACCUEIL",
+        "it": "HOME",
+        "zh-Hans": "主页",
+        "zh-Hant": "主頁"
+      }
+    },
+    {
+      "name": "KycycleControlsTitle",
+      "group": "Kycycle",
+      "en": "CONTROLS",
+      "note": "Kycycle ride controls screen title.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "STEUERUNG",
+        "es": "CONTROLES",
+        "fr": "COMMANDES",
+        "it": "CONTROLLI",
+        "zh-Hans": "控制",
+        "zh-Hant": "控制"
+      }
+    },
+    {
+      "name": "KycyclePreflightTitle",
+      "group": "Kycycle",
+      "en": "START RIDE",
+      "note": "Kycycle preflight screen title and the action that begins a ride.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "FAHRT STARTEN",
+        "es": "INICIAR RECORRIDO",
+        "fr": "DÉMARRER LA SORTIE",
+        "it": "AVVIARE L'USCITA",
+        "zh-Hans": "开始骑行",
+        "zh-Hant": "開始騎行"
+      }
+    },
+    {
+      "name": "KycycleRideDataTitle",
+      "group": "Kycycle",
+      "en": "RIDE DATA",
+      "note": "Kycycle screen for choosing the metrics shown during a ride.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "FAHRTDATEN",
+        "es": "DATOS DEL RECORRIDO",
+        "fr": "DONNÉES DE SORTIE",
+        "it": "DATI DELL'USCITA",
+        "zh-Hans": "骑行数据",
+        "zh-Hant": "騎行資料"
+      }
+    },
+    {
+      "name": "KycycleRoutesTitle",
+      "group": "Kycycle",
+      "en": "ROUTES",
+      "note": "Kycycle route selection screen title.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "ROUTEN",
+        "es": "RUTAS",
+        "fr": "ITINÉRAIRES",
+        "it": "PERCORSO",
+        "zh-Hans": "路线",
+        "zh-Hant": "路線"
+      }
+    },
+    {
+      "name": "KycycleHistoryTitle",
+      "group": "Kycycle",
+      "en": "HISTORY",
+      "note": "Kycycle saved-ride history screen title.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "VERLAUF",
+        "es": "HISTORIAL",
+        "fr": "HISTORIQUE",
+        "it": "CRONOLOGIA",
+        "zh-Hans": "历史",
+        "zh-Hant": "歷史"
+      }
+    },
+    {
+      "name": "KycycleSettingsTitle",
+      "group": "Kycycle",
+      "en": "SETTINGS",
+      "note": "Kycycle settings screen title.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "EINSTELLUNGEN",
+        "es": "AJUSTES",
+        "fr": "RÉGLAGES",
+        "it": "IMPOSTAZIONI",
+        "zh-Hans": "设置",
+        "zh-Hant": "設定"
+      }
+    },
+    {
+      "name": "KycycleMapTitle",
+      "group": "Kycycle",
+      "en": "MAP",
+      "note": "Title for the Kycycle map-only screen.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "KARTE",
+        "es": "MAPA",
+        "fr": "CARTE",
+        "it": "MAPPA",
+        "zh-Hans": "地图",
+        "zh-Hant": "地圖"
+      }
+    },
+    {
+      "name": "KycycleLiveRideTitle",
+      "group": "Kycycle",
+      "en": "LIVE RIDE",
+      "note": "Title shown while recording or navigating a live ride.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "LIVE-FAHRT",
+        "es": "RECORRIDO ACTUAL",
+        "fr": "SORTIE EN COURS",
+        "it": "USCITA IN CORSO",
+        "zh-Hans": "实时骑行",
+        "zh-Hant": "即時騎行"
+      }
+    },
+    {
+      "name": "KycycleRideDetailTitle",
+      "group": "Kycycle",
+      "en": "RIDE DETAIL",
+      "note": "Title shown if a requested ride detail is unavailable.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "FAHRTDETAILS",
+        "es": "DETALLE DEL RECORRIDO",
+        "fr": "DÉTAIL DE LA SORTIE",
+        "it": "DETTAGLIO DELL'USCITA",
+        "zh-Hans": "骑行详情",
+        "zh-Hant": "騎行詳情"
+      }
+    },
+    {
+      "name": "KycycleRideSavedTitle",
+      "group": "Kycycle",
+      "en": "RIDE SAVED",
+      "note": "Title shown after a ride is saved.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "FAHRT GESPEICHERT",
+        "es": "RECORRIDO GUARDADO",
+        "fr": "SORTIE ENREGISTRÉE",
+        "it": "USCITA SALVATA",
+        "zh-Hans": "骑行已保存",
+        "zh-Hant": "騎行已儲存"
+      }
+    },
+    {
+      "name": "KycycleRideUnavailable",
+      "group": "Kycycle",
+      "en": "Ride unavailable",
+      "note": "Message shown when a saved ride cannot be loaded.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "Fahrt nicht verfügbar",
+        "es": "Recorrido no disponible",
+        "fr": "Sortie indisponible",
+        "it": "Uscita non disponibile",
+        "zh-Hans": "骑行不可用",
+        "zh-Hant": "騎行無法使用"
+      }
+    },
+    {
+      "name": "KycycleRideNumber",
+      "group": "Kycycle",
+      "en": "Ride %lu",
+      "note": "History item and ride-detail title. %lu is the saved ride number.",
+      "format": "c",
+      "measure": {
+        "args": [[9999]]
+      },
+      "label": "RideDetectionTitle",
+      "translations": {
+        "de": "Fahrt %lu",
+        "es": "Recorrido %lu",
+        "fr": "Sortie %lu",
+        "it": "Uscita %lu",
+        "zh-Hans": "骑行 %lu",
+        "zh-Hant": "騎行 %lu"
+      }
+    },
+    {
+      "name": "KycycleRideRecovered",
+      "group": "Kycycle",
+      "en": "Ride %lu recovered",
+      "note": "Notice that a ride was recovered after restart. %lu is its saved ride number.",
+      "format": "c",
+      "measure": {
+        "args": [[9999]]
+      },
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Fahrt %lu wiederhergestellt",
+        "es": "Recorrido %lu recuperado",
+        "fr": "Sortie %lu récupérée",
+        "it": "Uscita %lu recuperata",
+        "zh-Hans": "骑行 %lu 已恢复",
+        "zh-Hant": "騎行 %lu 已恢復"
+      }
+    },
+    {
+      "name": "KycycleAverageMaximum",
+      "group": "Kycycle",
+      "en": "AVG %.1f   MAX %.1f %s",
+      "note": "Ride detail speed summary. The first number is average speed, the second is maximum speed, and %s is mph or km/h.",
+      "format": "c",
+      "measure": {
+        "args": [[99.9, 99.9, "mph"]]
+      },
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Ø %.1f   MAX %.1f %s",
+        "es": "MED %.1f   MÁX %.1f %s",
+        "fr": "MOY %.1f   MAX %.1f %s",
+        "it": "MED %.1f   MAX %.1f %s",
+        "zh-Hans": "均 %.1f   峰值 %.1f %s",
+        "zh-Hant": "均 %.1f   最高 %.1f %s"
+      }
+    },
+    {
+      "name": "KycycleAverageOnly",
+      "group": "Kycycle",
+      "en": "AVG %.1f %s",
+      "note": "Ride detail speed summary when no maximum speed was recorded. %.1f is average speed and %s is mph or km/h.",
+      "format": "c",
+      "measure": {
+        "args": [[99.9, "mph"]]
+      },
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Ø %.1f %s",
+        "es": "MED %.1f %s",
+        "fr": "MOY %.1f %s",
+        "it": "MED %.1f %s",
+        "zh-Hans": "均值 %.1f %s",
+        "zh-Hant": "均值 %.1f %s"
+      }
+    },
+    {
+      "name": "KycycleExport",
+      "group": "Kycycle",
+      "en": "Export",
+      "note": "Label under the export icon in ride detail.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Exportieren",
+        "es": "Exportar",
+        "fr": "Exporter",
+        "it": "Esporta",
+        "zh-Hans": "导出",
+        "zh-Hant": "匯出"
+      }
+    },
+    {
+      "name": "KycycleBack",
+      "group": "Kycycle",
+      "en": "Back",
+      "note": "Label under a back action on a Kycycle screen.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Zurück",
+        "es": "Atrás",
+        "fr": "Retour",
+        "it": "Indietro",
+        "zh-Hans": "返回",
+        "zh-Hant": "返回"
+      }
+    },
+    {
+      "name": "KycycleNoRouteTrace",
+      "group": "Kycycle",
+      "en": "No track data",
+      "note": "Ride detail placeholder when no route trace was recorded.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Keine Streckendaten",
+        "es": "Sin datos de ruta",
+        "fr": "Aucune trace",
+        "it": "Nessuna traccia",
+        "zh-Hans": "无轨迹数据",
+        "zh-Hant": "無軌跡資料"
+      }
+    },
+    {
+      "name": "KycycleElevationNotRecorded",
+      "group": "Kycycle",
+      "en": "Elevation not recorded",
+      "note": "Ride detail placeholder when elevation samples were not recorded.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Höhe nicht aufgezeichnet",
+        "es": "Altitud sin registrar",
+        "fr": "Altitude non enregistrée",
+        "it": "Altitudine non registrata",
+        "zh-Hans": "未记录海拔",
+        "zh-Hant": "未記錄海拔"
+      }
+    },
+    {
+      "name": "KycycleElevationTitle",
+      "group": "Kycycle",
+      "en": "ELEVATION",
+      "note": "Short elevation-profile label on the ride-detail screen.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "HÖHE",
+        "es": "ALTITUD",
+        "fr": "ALTITUDE",
+        "it": "ALTITUDINE",
+        "zh-Hans": "海拔",
+        "zh-Hant": "海拔"
+      }
+    },
+    {
+      "name": "KycycleNotRecorded",
+      "group": "Kycycle",
+      "en": "Not recorded",
+      "note": "Placeholder in the elevation profile when no elevation data is present.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Nicht aufgezeichnet",
+        "es": "Sin registrar",
+        "fr": "Non enregistrée",
+        "it": "Non registrata",
+        "zh-Hans": "未记录",
+        "zh-Hant": "未記錄"
+      }
+    },
+    {
+      "name": "KycyclePausedNoGps",
+      "group": "Kycycle",
+      "en": "Paused / No GPS",
+      "note": "Live-ride status when the rider paused the recording and GPS is unavailable.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "PAUSIERT / KEIN GPS",
+        "es": "EN PAUSA / SIN GPS",
+        "fr": "EN PAUSE / SANS GPS",
+        "it": "IN PAUSA / NO GPS",
+        "zh-Hans": "已暂停 / 无 GPS",
+        "zh-Hant": "已暫停 / 無 GPS"
+      }
+    },
+    {
+      "name": "KycycleAutoPausedNoGps",
+      "group": "Kycycle",
+      "en": "Auto-paused / No GPS",
+      "note": "Live-ride status when auto-pause is active and GPS is unavailable.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "AUTO-PAUSIERT / KEIN GPS",
+        "es": "PAUSA AUTO / SIN GPS",
+        "fr": "PAUSE AUTO / SANS GPS",
+        "it": "PAUSA AUTO / NO GPS",
+        "zh-Hans": "自动暂停 / 无 GPS",
+        "zh-Hant": "自動暫停 / 無 GPS"
+      }
+    },
+    {
+      "name": "KycycleOffCourse",
+      "group": "Kycycle",
+      "en": "Off course",
+      "note": "Live-ride warning when the rider is off the selected route.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Abseits der Route",
+        "es": "Fuera de ruta",
+        "fr": "Hors parcours",
+        "it": "Fuori percorso",
+        "zh-Hans": "偏离路线",
+        "zh-Hant": "偏離路線"
+      }
+    },
+    {
+      "name": "KycycleArrived",
+      "group": "Kycycle",
+      "en": "Arrived",
+      "note": "Live-ride status when the rider reaches the selected route destination.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Angekommen",
+        "es": "Llegada",
+        "fr": "Arrivé",
+        "it": "Arrivato",
+        "zh-Hans": "已到达",
+        "zh-Hant": "已抵達"
+      }
+    },
+    {
+      "name": "KycycleAddGpxRoutes",
+      "group": "Kycycle",
+      "en": "Add GPX files",
+      "note": "Empty route-picker hint when no GPX files are present.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "GPX-Dateien hinzufügen",
+        "es": "Añade archivos GPX",
+        "fr": "Ajouter des fichiers GPX",
+        "it": "Aggiungi file GPX",
+        "zh-Hans": "添加 GPX 文件",
+        "zh-Hant": "新增 GPX 檔案"
+      }
+    },
+    {
+      "name": "KycycleNoSavedRides",
+      "group": "Kycycle",
+      "en": "NO SAVED RIDES",
+      "note": "Empty state when the ride history has no saved rides.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "KEINE FAHRTEN",
+        "es": "SIN RECORRIDOS GUARDADOS",
+        "fr": "AUCUNE SORTIE ENREGISTRÉE",
+        "it": "NESSUNA USCITA SALVATA",
+        "zh-Hans": "没有已保存的骑行",
+        "zh-Hant": "沒有已儲存的騎行"
+      }
+    },
+    {
+      "name": "KycycleHistoryUnavailable",
+      "group": "Kycycle",
+      "en": "HISTORY UNAVAILABLE",
+      "note": "Empty state when ride history cannot be read.",
+      "label": "MapNoMapTitle",
+      "translations": {
+        "de": "VERLAUF NICHT VERFÜGBAR",
+        "es": "HISTORIAL NO DISPONIBLE",
+        "fr": "HISTORIQUE INDISPONIBLE",
+        "it": "CRONOLOGIA NON DISPONIBILE",
+        "zh-Hans": "历史不可用",
+        "zh-Hant": "歷史無法使用"
+      }
+    },
+    {
+      "name": "KycycleCompletedRides",
+      "group": "Kycycle",
+      "en": "Completed rides appear here",
+      "note": "Hint below the empty saved-ride history state.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Abgeschlossene Fahrten erscheinen hier",
+        "es": "Los recorridos completados aparecen aquí",
+        "fr": "Les sorties terminées apparaissent ici",
+        "it": "OGNI USCITA COMPLETATA APPARE QUI",
+        "zh-Hans": "已完成的骑行会显示在这里",
+        "zh-Hant": "已完成的騎行會顯示在這裡"
+      }
+    },
+    {
+      "name": "KycycleInsertMicroSd",
+      "group": "Kycycle",
+      "en": "Insert a microSD card",
+      "note": "History hint when no microSD card is mounted.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Setze eine microSD-Karte ein",
+        "es": "Inserta una tarjeta microSD",
+        "fr": "Insérez une carte microSD",
+        "it": "Inserisci una scheda microSD",
+        "zh-Hans": "插入 microSD 卡",
+        "zh-Hant": "插入 microSD 卡"
+      }
+    },
+    {
+      "name": "KycycleHeadingUp",
+      "group": "Kycycle",
+      "en": "Heading up",
+      "note": "Map orientation control label when the map follows the rider heading.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Kurs oben",
+        "es": "Rumbo arriba",
+        "fr": "Cap en haut",
+        "it": "Direzione su",
+        "zh-Hans": "航向朝上",
+        "zh-Hant": "航向朝上"
+      }
+    },
+    {
+      "name": "KycycleNorthUp",
+      "group": "Kycycle",
+      "en": "North up",
+      "note": "Map orientation control label when north is at the top.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Norden oben",
+        "es": "Norte arriba",
+        "fr": "Nord en haut",
+        "it": "Nord in alto",
+        "zh-Hans": "北向朝上",
+        "zh-Hant": "北向朝上"
+      }
+    },
+    {
+      "name": "KycycleBrightness",
+      "group": "Kycycle",
+      "en": "BRIGHTNESS",
+      "note": "Kycycle screen label for the brightness control.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "HELLIGKEIT",
+        "es": "BRILLO",
+        "fr": "LUMINOSITÉ",
+        "it": "LUMINOSITÀ",
+        "zh-Hans": "亮度",
+        "zh-Hant": "亮度"
+      }
+    },
+    {
+      "name": "KycycleSaved",
+      "group": "Kycycle",
+      "en": "Saved",
+      "note": "Confirmation that a ride-data layout was saved.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Gespeichert",
+        "es": "Guardado",
+        "fr": "Enregistré",
+        "it": "Salvato",
+        "zh-Hans": "已保存",
+        "zh-Hant": "已儲存"
+      }
+    },
+    {
+      "name": "KycycleSaveFailed",
+      "group": "Kycycle",
+      "en": "Save failed",
+      "note": "Notice that saving the ride-data layout failed.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Speichern fehlgeschlagen",
+        "es": "Error al guardar",
+        "fr": "Échec de l'enregistrement",
+        "it": "Salvataggio non riuscito",
+        "zh-Hans": "保存失败",
+        "zh-Hant": "儲存失敗"
+      }
+    },
+    {
+      "name": "KycycleCouldNotLoadGpx",
+      "group": "Kycycle",
+      "en": "Could not load GPX",
+      "note": "Notice that a selected GPX file could not be loaded.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "GPX konnte nicht geladen werden",
+        "es": "No se pudo cargar el GPX",
+        "fr": "Impossible de charger le GPX",
+        "it": "Impossibile caricare il GPX",
+        "zh-Hans": "无法加载 GPX",
+        "zh-Hant": "無法載入 GPX"
+      }
+    },
+    {
+      "name": "KycycleWritableSdRequired",
+      "group": "Kycycle",
+      "en": "Writable microSD required",
+      "note": "Notice when recording cannot start because no writable microSD is mounted.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Beschreibbare microSD erforderlich",
+        "es": "Se requiere una microSD escribible",
+        "fr": "Carte microSD inscriptible requise",
+        "it": "Serve una microSD scrivibile",
+        "zh-Hans": "需要可写 microSD 卡",
+        "zh-Hant": "需要可寫 microSD 卡"
+      }
+    },
+    {
+      "name": "KycycleSaveRetry",
+      "group": "Kycycle",
+      "en": "Save failed. Hold to retry.",
+      "note": "Notice after ride saving fails. Hold the save control to retry.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Fehler. Halten zum Wiederholen.",
+        "es": "Error. Mantén para reintentar.",
+        "fr": "Échec. Maintenir pour réessayer.",
+        "it": "Errore. Tieni premuto per riprovare.",
+        "zh-Hans": "保存失败。长按重试。",
+        "zh-Hant": "儲存失敗。長按重試。"
+      }
+    },
+    {
+      "name": "KycycleExported",
+      "group": "Kycycle",
+      "en": "Exported TCX + FIT",
+      "note": "Confirmation after exporting a ride in both supported file formats.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "TCX + FIT exportiert",
+        "es": "TCX + FIT exportados",
+        "fr": "TCX + FIT exportés",
+        "it": "TCX + FIT esportati",
+        "zh-Hans": "已导出 TCX + FIT",
+        "zh-Hant": "已匯出 TCX + FIT"
+      }
+    },
+    {
+      "name": "KycycleExportFailed",
+      "group": "Kycycle",
+      "en": "Export failed",
+      "note": "Notice that ride export failed.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Export fehlgeschlagen",
+        "es": "Error al exportar",
+        "fr": "Échec de l'export",
+        "it": "Esportazione non riuscita",
+        "zh-Hans": "导出失败",
+        "zh-Hant": "匯出失敗"
+      }
+    },
+    {
+      "name": "KycycleBrightnessSaveFailed",
+      "group": "Kycycle",
+      "en": "Could not save brightness",
+      "note": "Notice that the brightness change could not be saved.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Helligkeit nicht gespeichert",
+        "es": "No se guardó el brillo",
+        "fr": "Luminosité non enregistrée",
+        "it": "Luminosità non salvata",
+        "zh-Hans": "无法保存亮度",
+        "zh-Hant": "無法儲存亮度"
+      }
+    },
+    {
+      "name": "KycycleMapZoomNear",
+      "group": "Kycycle",
+      "en": "Near",
+      "note": "Map zoom preset closest to the rider.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Nah",
+        "es": "Cerca",
+        "fr": "Proche",
+        "it": "Vicino",
+        "zh-Hans": "近",
+        "zh-Hant": "近"
+      }
+    },
+    {
+      "name": "KycycleMapZoomMedium",
+      "group": "Kycycle",
+      "en": "Medium",
+      "note": "Middle map zoom preset.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Mittel",
+        "es": "Media",
+        "fr": "Moyenne",
+        "it": "Media",
+        "zh-Hans": "中",
+        "zh-Hant": "中"
+      }
+    },
+    {
+      "name": "KycycleMapZoomFar",
+      "group": "Kycycle",
+      "en": "Far",
+      "note": "Map zoom preset farthest from the rider.",
+      "label": "MapMemoryLow",
+      "translations": {
+        "de": "Fern",
+        "es": "Lejos",
+        "fr": "Loin",
+        "it": "Lontano",
+        "zh-Hans": "远",
+        "zh-Hant": "遠"
+      }
     }
   ],
   "glossary": {

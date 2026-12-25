@@ -109,10 +109,18 @@ def ensure_custom_core_generated_source_alias():
     except ValueError as error:
         raise RuntimeError(str(error)) from error
 
-    (environment_build_dir / "sections.ld").write_text(
-        sections_text,
-        encoding="utf-8",
-    )
+    sections_path = environment_build_dir / "sections.ld"
+    if (
+        not sections_path.is_file()
+        or sections_path.is_symlink()
+        or sections_path.read_text(encoding="utf-8") != sections_text
+    ):
+        if sections_path.is_symlink():
+            sections_path.unlink()
+        sections_path.write_text(
+            sections_text,
+            encoding="utf-8",
+        )
 
 
 ensure_custom_core_generated_source_alias()
@@ -346,7 +354,14 @@ neogps_source_dir = (
 )
 neogps_source_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
 for config_name in ("GPSfix_cfg.h", "NeoGPS_cfg.h", "NMEAGPS_cfg.h"):
-    shutil.copy(
-        project_dir / "lib" / "gps" / config_name,
-        neogps_source_dir / config_name,
-    )
+    source_config = project_dir / "lib" / "gps" / config_name
+    target_config = neogps_source_dir / config_name
+    if (
+        target_config.is_file()
+        and not target_config.is_symlink()
+        and target_config.read_bytes() == source_config.read_bytes()
+    ):
+        continue
+    if target_config.is_symlink():
+        target_config.unlink()
+    shutil.copyfile(source_config, target_config)

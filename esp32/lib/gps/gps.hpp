@@ -46,6 +46,7 @@ public:
     uint8_t satellites;
     uint8_t fixMode;
     int16_t altitude;
+    bool altitudeAvailable;
     uint16_t speed;
     uint32_t distanceTraveled;
     uint32_t elapsedSeconds;

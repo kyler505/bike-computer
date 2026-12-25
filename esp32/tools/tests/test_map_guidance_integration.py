@@ -997,10 +997,12 @@ class MapGuidanceIntegrationTests(unittest.TestCase):
         self.assertIn("mapMessage = {}", destroy)
         self.assertNotIn("generateVectorMap(", overlay)
 
-        # Both notices use the same component in the device and host render.
+        # Map notices share one transparent component in device and host render.
         message = (ESP32_ROOT / "lib/gui/src/mapAvailabilityMessage.hpp").read_text()
         self.assertIn("i18n::activeLanguage()", message)
-        self.assertIn("LV_OPA_COVER", message)
+        self.assertIn("lv_obj_remove_style_all(root_)", message)
+        self.assertIn("lv_obj_align(root_, LV_ALIGN_TOP_MID, 0, 112)", message)
+        self.assertNotIn("lv_obj_set_style_bg_opa(root_, LV_OPA_COVER", message)
         self.assertIn("LV_OBJ_FLAG_HIDDEN", message)
         strings = {
             entry["name"]: entry["en"]

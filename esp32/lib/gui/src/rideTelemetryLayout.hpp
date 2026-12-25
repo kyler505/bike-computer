@@ -14,6 +14,7 @@ constexpr int32_t kMetricTitleValueGap = 1;
 constexpr int32_t kMetricValueOffsetY =
     kMetricTitleLineHeight + kMetricTitleValueGap;
 constexpr int32_t kMetricRowGap = 8;
+constexpr int32_t kRoundMetricRowGap = 4;
 constexpr int32_t kStartWorkoutButtonGap = 16;
 constexpr int32_t kStartWorkoutButtonHeight = 68;
 constexpr int32_t kStartWorkoutButtonHorizontalInset = 42;
@@ -86,6 +87,23 @@ constexpr Rect roundSafeBand(int32_t diameter, int32_t y, int32_t height) {
       return band;
   }
   return {};
+}
+
+struct HeroValueUnitLayout {
+  Rect value{};
+  Rect unit{};
+};
+
+constexpr HeroValueUnitLayout makeHeroValueUnitLayout(
+    const Rect &hero, int32_t valueWidth, int32_t unitWidth,
+    int32_t unitHeight, int32_t gap) {
+  const int32_t totalWidth = valueWidth + gap + unitWidth;
+  const int32_t groupX = hero.x + (hero.width - totalWidth) / 2;
+  return {
+      {groupX, hero.y, valueWidth, hero.height},
+      {groupX + valueWidth + gap,
+       hero.bottom() - unitHeight, unitWidth, unitHeight},
+  };
 }
 
 struct Layout {
@@ -413,7 +431,8 @@ constexpr Layout makeLayout(int32_t width, int32_t height) {
   const int32_t metricFirstY = round ? 126 : 136;
   const int32_t metricCellHeight =
       kMetricValueOffsetY + metricValueLineHeight(width);
-  const int32_t metricRowSpacing = metricCellHeight + kMetricRowGap;
+  const int32_t metricRowGap = round ? kRoundMetricRowGap : kMetricRowGap;
+  const int32_t metricRowSpacing = metricCellHeight + metricRowGap;
   const int32_t columnWidth = (width - 36 - columnGap) / 2;
   const int32_t leftX = 12;
   const int32_t rightX = leftX + columnWidth + columnGap;

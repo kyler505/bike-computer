@@ -7,6 +7,7 @@
 #include "../../lib/gui/src/navigationInstructionLayout.hpp"
 #include "../../lib/gui/src/rideMetricFontSelection.hpp"
 #include "../../lib/gui/src/rideTelemetryLayout.hpp"
+#include "../../lib/gui/src/kycyclePageLayout.hpp"
 #include "../../lib/gui/src/waitingScreenLayout.hpp"
 #include "../../lib/maps/src/mapLineStyle.hpp"
 
@@ -116,10 +117,17 @@ int main() {
   assert(gui_layout::mapScreenAnchorX(466, 466) == 233);
   assert(gui_layout::mapScreenAnchorY(466, 466) == 233);
   constexpr auto rideLayout = ride_telemetry_layout::makeLayout(466, 466);
+  constexpr auto heroValueUnit = ride_telemetry_layout::makeHeroValueUnitLayout(
+      rideLayout.hero, 100, 40, 22, 8);
   constexpr auto batteryLayout = battery_status_layout::makeLayout(466, 466);
   constexpr auto waitingLayout = waiting_screen_layout::makeLayout(466, 466);
   static_assert(ride_telemetry_layout::useLargeMetricValueFont(
       rideLayout.screenWidth));
+  static_assert(heroValueUnit.value.right() < heroValueUnit.unit.x);
+  static_assert(heroValueUnit.unit.right() <= rideLayout.hero.right());
+  static_assert(heroValueUnit.unit.y == rideLayout.hero.bottom() - 22);
+  static_assert(kycycle_page_layout::kLivePauseButton.y >=
+                rideLayout.metrics[4].bottom() + 10);
   static_assert(waitingLayout.round);
   static_assert(waiting_screen_layout::roundOpaqueContentIsSafe(
       waitingLayout));
@@ -196,10 +204,15 @@ int main() {
   assert(rideLayout.metrics.size() == 6);
   assert(rideLayout.heroUnit.bottom() == rideLayout.metrics[0].y);
   assert(rideLayout.metrics[0].right() <= rideLayout.metrics[1].x);
+  constexpr int32_t expectedMetricRowGap =
+      ride_telemetry_layout::usesRoundScreenSafeArea(
+          rideLayout.screenWidth, rideLayout.screenHeight)
+          ? ride_telemetry_layout::kRoundMetricRowGap
+          : ride_telemetry_layout::kMetricRowGap;
   for (std::size_t row = 0; row + 1 < 3; ++row) {
     assert(rideLayout.metrics[(row + 1) * 2].y -
                rideLayout.metrics[row * 2].bottom() ==
-           ride_telemetry_layout::kMetricRowGap);
+           expectedMetricRowGap);
   }
   for (const auto &metric : rideLayout.metrics) {
     assert(ride_telemetry_layout::fits(
@@ -231,7 +244,7 @@ int main() {
   static_assert(navigationMetrics.bottomRight.y == rideLayout.metrics[3].y);
   static_assert(navigationMetrics.bottomLeft.y -
                     navigationMetrics.distance.bottom() ==
-                ride_telemetry_layout::kMetricRowGap);
+                expectedMetricRowGap);
   static_assert(navigationMetrics.startWorkoutButton.y -
                     navigationMetrics.bottomLeft.bottom() >=
                 ride_telemetry_layout::kStartWorkoutButtonGap);

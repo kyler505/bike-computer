@@ -77,7 +77,6 @@ enum class Text : uint16_t {
   RideStatusEnding,
   RideStatusEnded,
   RideStatusFailed,
-  RideAverageSpeedUnit,
   RideDetectionNotNow,
   RideDetectionStartRide,
   RideStartWorkout,
@@ -241,12 +240,57 @@ enum class Text : uint16_t {
   WorldRadioConnectIphone,
   WorldRadioOpenBicino,
   WorldRadioNext,
+  KycycleHomeTitle,
+  KycycleControlsTitle,
+  KycyclePreflightTitle,
+  KycycleRideDataTitle,
+  KycycleRoutesTitle,
+  KycycleHistoryTitle,
+  KycycleSettingsTitle,
+  KycycleMapTitle,
+  KycycleLiveRideTitle,
+  KycycleRideDetailTitle,
+  KycycleRideSavedTitle,
+  KycycleRideUnavailable,
+  KycycleRideNumber,
+  KycycleRideRecovered,
+  KycycleAverageMaximum,
+  KycycleAverageOnly,
+  KycycleExport,
+  KycycleBack,
+  KycycleNoRouteTrace,
+  KycycleElevationNotRecorded,
+  KycycleElevationTitle,
+  KycycleNotRecorded,
+  KycyclePausedNoGps,
+  KycycleAutoPausedNoGps,
+  KycycleOffCourse,
+  KycycleArrived,
+  KycycleAddGpxRoutes,
+  KycycleNoSavedRides,
+  KycycleHistoryUnavailable,
+  KycycleCompletedRides,
+  KycycleInsertMicroSd,
+  KycycleHeadingUp,
+  KycycleNorthUp,
+  KycycleBrightness,
+  KycycleSaved,
+  KycycleSaveFailed,
+  KycycleCouldNotLoadGpx,
+  KycycleWritableSdRequired,
+  KycycleSaveRetry,
+  KycycleExported,
+  KycycleExportFailed,
+  KycycleBrightnessSaveFailed,
+  KycycleMapZoomNear,
+  KycycleMapZoomMedium,
+  KycycleMapZoomFar,
   Count,
 };
 
 namespace generated {
 
-// en: 213 strings, 3897 bytes.
+// en: 257 strings, 4484 bytes.
 inline constexpr char kEnglishText[] =
     "Welcome" "\0"  // PairingWelcomeTitle
     "Download the Bicino app\nand add your new device!" "\0"  // PairingWelcomeBody
@@ -297,7 +341,6 @@ inline constexpr char kEnglishText[] =
     "ENDING" "\0"  // RideStatusEnding
     "ENDED" "\0"  // RideStatusEnded
     "FAILED" "\0"  // RideStatusFailed
-    "average km/h" "\0"  // RideAverageSpeedUnit
     "Not Now" "\0"  // RideDetectionNotNow
     "Start Ride" "\0"  // RideDetectionStartRide
     "Start Workout" "\0"  // RideStartWorkout
@@ -460,29 +503,78 @@ inline constexpr char kEnglishText[] =
     "bike shops" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "HOME" "\0"  // KycycleHomeTitle
+    "CONTROLS" "\0"  // KycycleControlsTitle
+    "START RIDE" "\0"  // KycyclePreflightTitle
+    "RIDE DATA" "\0"  // KycycleRideDataTitle
+    "ROUTES" "\0"  // KycycleRoutesTitle
+    "HISTORY" "\0"  // KycycleHistoryTitle
+    "SETTINGS" "\0"  // KycycleSettingsTitle
+    "MAP" "\0"  // KycycleMapTitle
+    "LIVE RIDE" "\0"  // KycycleLiveRideTitle
+    "RIDE DETAIL" "\0"  // KycycleRideDetailTitle
+    "RIDE SAVED" "\0"  // KycycleRideSavedTitle
+    "Ride unavailable" "\0"  // KycycleRideUnavailable
+    "Ride %lu" "\0"  // KycycleRideNumber
+    "Ride %lu recovered" "\0"  // KycycleRideRecovered
+    "AVG %.1f   MAX %.1f %s" "\0"  // KycycleAverageMaximum
+    "AVG %.1f %s" "\0"  // KycycleAverageOnly
+    "Export" "\0"  // KycycleExport
+    "Back" "\0"  // KycycleBack
+    "No track data" "\0"  // KycycleNoRouteTrace
+    "Elevation not recorded" "\0"  // KycycleElevationNotRecorded
+    "ELEVATION" "\0"  // KycycleElevationTitle
+    "Not recorded" "\0"  // KycycleNotRecorded
+    "Paused / No GPS" "\0"  // KycyclePausedNoGps
+    "Auto-paused / No GPS" "\0"  // KycycleAutoPausedNoGps
+    "Off course" "\0"  // KycycleOffCourse
+    "Arrived" "\0"  // KycycleArrived
+    "Add GPX files" "\0"  // KycycleAddGpxRoutes
+    "NO SAVED RIDES" "\0"  // KycycleNoSavedRides
+    "HISTORY UNAVAILABLE" "\0"  // KycycleHistoryUnavailable
+    "Completed rides appear here" "\0"  // KycycleCompletedRides
+    "Insert a microSD card" "\0"  // KycycleInsertMicroSd
+    "Heading up" "\0"  // KycycleHeadingUp
+    "North up" "\0"  // KycycleNorthUp
+    "BRIGHTNESS" "\0"  // KycycleBrightness
+    "Saved" "\0"  // KycycleSaved
+    "Save failed" "\0"  // KycycleSaveFailed
+    "Could not load GPX" "\0"  // KycycleCouldNotLoadGpx
+    "Writable microSD required" "\0"  // KycycleWritableSdRequired
+    "Save failed. Hold to retry." "\0"  // KycycleSaveRetry
+    "Exported TCX + FIT" "\0"  // KycycleExported
+    "Export failed" "\0"  // KycycleExportFailed
+    "Could not save brightness" "\0"  // KycycleBrightnessSaveFailed
+    "Near" "\0"  // KycycleMapZoomNear
+    "Medium" "\0"  // KycycleMapZoomMedium
+    "Far";  // KycycleMapZoomFar
 inline constexpr uint16_t kEnglishOffsets[] = {
     0, 8, 57, 75, 130, 179, 194, 226, 245, 273, 287, 317,
     334, 359, 365, 379, 390, 401, 409, 420, 431, 445, 456, 469,
     485, 497, 510, 518, 528, 536, 540, 549, 556, 564, 575, 586,
     594, 606, 616, 625, 641, 657, 668, 678, 687, 699, 706, 713,
-    719, 726, 739, 747, 758, 772, 793, 808, 844, 856, 910, 919,
-    966, 980, 1030, 1038, 1075, 1091, 1128, 1137, 1150, 1195, 1212, 1261,
-    1307, 1341, 1381, 1387, 1393, 1401, 1410, 1418, 1426, 1430, 1434, 1438,
-    1442, 1446, 1450, 1454, 1458, 1462, 1466, 1470, 1474, 1478, 1482, 1486,
-    1490, 1494, 1498, 1502, 1519, 1528, 1539, 1551, 1564, 1573, 1596, 1628,
-    1650, 1670, 1691, 1713, 1722, 1756, 1773, 1802, 1832, 1852, 1875, 1891,
-    1906, 1924, 1942, 1957, 1976, 2005, 2028, 2053, 2082, 2114, 2141, 2160,
-    2187, 2208, 2224, 2257, 2291, 2327, 2370, 2396, 2415, 2433, 2441, 2449,
-    2458, 2471, 2487, 2492, 2517, 2556, 2588, 2619, 2664, 2705, 2734, 2779,
-    2809, 2843, 2853, 2874, 2891, 2917, 2935, 2958, 2969, 2987, 3008, 3029,
-    3045, 3057, 3062, 3069, 3075, 3090, 3098, 3103, 3126, 3138, 3168, 3183,
-    3197, 3203, 3208, 3226, 3240, 3252, 3268, 3281, 3288, 3304, 3336, 3362,
-    3388, 3413, 3457, 3511, 3535, 3574, 3623, 3647, 3672, 3701, 3746, 3776,
-    3797, 3800, 3806, 3818, 3826, 3839, 3850, 3865, 3892,
+    719, 726, 734, 745, 759, 780, 795, 831, 843, 897, 906, 953,
+    967, 1017, 1025, 1062, 1078, 1115, 1124, 1137, 1182, 1199, 1248, 1294,
+    1328, 1368, 1374, 1380, 1388, 1397, 1405, 1413, 1417, 1421, 1425, 1429,
+    1433, 1437, 1441, 1445, 1449, 1453, 1457, 1461, 1465, 1469, 1473, 1477,
+    1481, 1485, 1489, 1506, 1515, 1526, 1538, 1551, 1560, 1583, 1615, 1637,
+    1657, 1678, 1700, 1709, 1743, 1760, 1789, 1819, 1839, 1862, 1878, 1893,
+    1911, 1929, 1944, 1963, 1992, 2015, 2040, 2069, 2101, 2128, 2147, 2174,
+    2195, 2211, 2244, 2278, 2314, 2357, 2383, 2402, 2420, 2428, 2436, 2445,
+    2458, 2474, 2479, 2504, 2543, 2575, 2606, 2651, 2692, 2721, 2766, 2796,
+    2830, 2840, 2861, 2878, 2904, 2922, 2945, 2956, 2974, 2995, 3016, 3032,
+    3044, 3049, 3056, 3062, 3077, 3085, 3090, 3113, 3125, 3155, 3170, 3184,
+    3190, 3195, 3213, 3227, 3239, 3255, 3268, 3275, 3291, 3323, 3349, 3375,
+    3400, 3444, 3498, 3522, 3561, 3610, 3634, 3659, 3688, 3733, 3763, 3784,
+    3787, 3793, 3805, 3813, 3826, 3837, 3852, 3879, 3884, 3889, 3898, 3909,
+    3919, 3926, 3934, 3943, 3947, 3957, 3969, 3980, 3997, 4006, 4025, 4048,
+    4060, 4067, 4072, 4086, 4109, 4119, 4132, 4148, 4169, 4180, 4188, 4202,
+    4217, 4237, 4265, 4287, 4298, 4307, 4318, 4324, 4336, 4355, 4381, 4409,
+    4428, 4442, 4468, 4473, 4480,
 };
 
-// de: 213 strings, 3852 bytes.
+// de: 257 strings, 4610 bytes.
 inline constexpr char kGermanText[] =
     "Willkommen" "\0"  // PairingWelcomeTitle
     "Bicino laden und das\nneue Ger\303\244t hinzuf\303\274gen!" "\0"  // PairingWelcomeBody
@@ -533,7 +625,6 @@ inline constexpr char kGermanText[] =
     "ENDE..." "\0"  // RideStatusEnding
     "BEENDET" "\0"  // RideStatusEnded
     "FEHLER" "\0"  // RideStatusFailed
-    "\303\230 km/h" "\0"  // RideAverageSpeedUnit
     "Nicht jetzt" "\0"  // RideDetectionNotNow
     "Fahrt starten" "\0"  // RideDetectionStartRide
     "Training starten" "\0"  // RideStartWorkout
@@ -696,29 +787,78 @@ inline constexpr char kGermanText[] =
     "Radl\303\244den" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "START" "\0"  // KycycleHomeTitle
+    "STEUERUNG" "\0"  // KycycleControlsTitle
+    "FAHRT STARTEN" "\0"  // KycyclePreflightTitle
+    "FAHRTDATEN" "\0"  // KycycleRideDataTitle
+    "ROUTEN" "\0"  // KycycleRoutesTitle
+    "VERLAUF" "\0"  // KycycleHistoryTitle
+    "EINSTELLUNGEN" "\0"  // KycycleSettingsTitle
+    "KARTE" "\0"  // KycycleMapTitle
+    "LIVE-FAHRT" "\0"  // KycycleLiveRideTitle
+    "FAHRTDETAILS" "\0"  // KycycleRideDetailTitle
+    "FAHRT GESPEICHERT" "\0"  // KycycleRideSavedTitle
+    "Fahrt nicht verf\303\274gbar" "\0"  // KycycleRideUnavailable
+    "Fahrt %lu" "\0"  // KycycleRideNumber
+    "Fahrt %lu wiederhergestellt" "\0"  // KycycleRideRecovered
+    "\303\230 %.1f   MAX %.1f %s" "\0"  // KycycleAverageMaximum
+    "\303\230 %.1f %s" "\0"  // KycycleAverageOnly
+    "Exportieren" "\0"  // KycycleExport
+    "Zur\303\274ck" "\0"  // KycycleBack
+    "Keine Streckendaten" "\0"  // KycycleNoRouteTrace
+    "H\303\266he nicht aufgezeichnet" "\0"  // KycycleElevationNotRecorded
+    "H\303\226HE" "\0"  // KycycleElevationTitle
+    "Nicht aufgezeichnet" "\0"  // KycycleNotRecorded
+    "PAUSIERT / KEIN GPS" "\0"  // KycyclePausedNoGps
+    "AUTO-PAUSIERT / KEIN GPS" "\0"  // KycycleAutoPausedNoGps
+    "Abseits der Route" "\0"  // KycycleOffCourse
+    "Angekommen" "\0"  // KycycleArrived
+    "GPX-Dateien hinzuf\303\274gen" "\0"  // KycycleAddGpxRoutes
+    "KEINE FAHRTEN" "\0"  // KycycleNoSavedRides
+    "VERLAUF NICHT VERF\303\234GBAR" "\0"  // KycycleHistoryUnavailable
+    "Abgeschlossene Fahrten erscheinen hier" "\0"  // KycycleCompletedRides
+    "Setze eine microSD-Karte ein" "\0"  // KycycleInsertMicroSd
+    "Kurs oben" "\0"  // KycycleHeadingUp
+    "Norden oben" "\0"  // KycycleNorthUp
+    "HELLIGKEIT" "\0"  // KycycleBrightness
+    "Gespeichert" "\0"  // KycycleSaved
+    "Speichern fehlgeschlagen" "\0"  // KycycleSaveFailed
+    "GPX konnte nicht geladen werden" "\0"  // KycycleCouldNotLoadGpx
+    "Beschreibbare microSD erforderlich" "\0"  // KycycleWritableSdRequired
+    "Fehler. Halten zum Wiederholen." "\0"  // KycycleSaveRetry
+    "TCX + FIT exportiert" "\0"  // KycycleExported
+    "Export fehlgeschlagen" "\0"  // KycycleExportFailed
+    "Helligkeit nicht gespeichert" "\0"  // KycycleBrightnessSaveFailed
+    "Nah" "\0"  // KycycleMapZoomNear
+    "Mittel" "\0"  // KycycleMapZoomMedium
+    "Fern";  // KycycleMapZoomFar
 inline constexpr uint16_t kGermanOffsets[] = {
     0, 11, 57, 74, 127, 177, 193, 235, 252, 283, 296, 331,
     348, 375, 391, 400, 405, 421, 430, 441, 454, 464, 477, 488,
     499, 512, 519, 528, 536, 544, 548, 556, 563, 570, 578, 586,
     597, 608, 619, 628, 637, 651, 661, 670, 679, 690, 696, 704,
-    712, 719, 727, 739, 753, 770, 792, 807, 835, 850, 900, 915,
-    963, 976, 1033, 1043, 1082, 1099, 1131, 1142, 1160, 1199, 1221, 1272,
-    1319, 1342, 1387, 1393, 1402, 1416, 1424, 1431, 1438, 1441, 1444, 1447,
-    1450, 1453, 1456, 1459, 1463, 1467, 1472, 1476, 1480, 1484, 1488, 1492,
-    1496, 1500, 1504, 1508, 1526, 1536, 1542, 1551, 1559, 1569, 1586, 1617,
-    1638, 1660, 1681, 1699, 1711, 1748, 1764, 1798, 1828, 1848, 1871, 1899,
-    1913, 1929, 1948, 1965, 1978, 2008, 2038, 2058, 2084, 2109, 2143, 2164,
-    2196, 2213, 2233, 2263, 2296, 2334, 2385, 2422, 2445, 2466, 2475, 2488,
-    2500, 2517, 2527, 2535, 2566, 2604, 2632, 2663, 2707, 2741, 2770, 2804,
-    2832, 2869, 2881, 2902, 2917, 2936, 2954, 2978, 2988, 3000, 3021, 3040,
-    3057, 3071, 3079, 3092, 3103, 3118, 3121, 3133, 3153, 3173, 3192, 3206,
-    3224, 3227, 3233, 3252, 3274, 3285, 3296, 3314, 3321, 3335, 3364, 3387,
-    3408, 3430, 3465, 3511, 3533, 3562, 3600, 3622, 3645, 3678, 3707, 3742,
-    3762, 3765, 3772, 3779, 3783, 3795, 3805, 3820, 3847,
+    712, 719, 731, 745, 762, 784, 799, 827, 842, 892, 907, 955,
+    968, 1025, 1035, 1074, 1091, 1123, 1134, 1152, 1191, 1213, 1264, 1311,
+    1334, 1379, 1385, 1394, 1408, 1416, 1423, 1430, 1433, 1436, 1439, 1442,
+    1445, 1448, 1451, 1455, 1459, 1464, 1468, 1472, 1476, 1480, 1484, 1488,
+    1492, 1496, 1500, 1518, 1528, 1534, 1543, 1551, 1561, 1578, 1609, 1630,
+    1652, 1673, 1691, 1703, 1740, 1756, 1790, 1820, 1840, 1863, 1891, 1905,
+    1921, 1940, 1957, 1970, 2000, 2030, 2050, 2076, 2101, 2135, 2156, 2188,
+    2205, 2225, 2255, 2288, 2326, 2377, 2414, 2437, 2458, 2467, 2480, 2492,
+    2509, 2519, 2527, 2558, 2596, 2624, 2655, 2699, 2733, 2762, 2796, 2824,
+    2861, 2873, 2894, 2909, 2928, 2946, 2970, 2980, 2992, 3013, 3032, 3049,
+    3063, 3071, 3084, 3095, 3110, 3113, 3125, 3145, 3165, 3184, 3198, 3216,
+    3219, 3225, 3244, 3266, 3277, 3288, 3306, 3313, 3327, 3356, 3379, 3400,
+    3422, 3457, 3503, 3525, 3554, 3592, 3614, 3637, 3670, 3699, 3734, 3754,
+    3757, 3764, 3771, 3775, 3787, 3797, 3812, 3839, 3844, 3850, 3860, 3874,
+    3885, 3892, 3900, 3914, 3920, 3931, 3944, 3962, 3985, 3995, 4023, 4045,
+    4056, 4068, 4076, 4096, 4122, 4128, 4148, 4168, 4193, 4211, 4222, 4246,
+    4260, 4285, 4324, 4353, 4363, 4375, 4386, 4398, 4423, 4455, 4490, 4522,
+    4543, 4565, 4594, 4598, 4605,
 };
 
-// es: 213 strings, 3997 bytes.
+// es: 257 strings, 4738 bytes.
 inline constexpr char kSpanishText[] =
     "Bienvenido" "\0"  // PairingWelcomeTitle
     "Descarga Bicino y a\303\261ade\ntu nuevo dispositivo." "\0"  // PairingWelcomeBody
@@ -769,7 +909,6 @@ inline constexpr char kSpanishText[] =
     "FINALIZANDO" "\0"  // RideStatusEnding
     "FINALIZADO" "\0"  // RideStatusEnded
     "ERROR" "\0"  // RideStatusFailed
-    "media km/h" "\0"  // RideAverageSpeedUnit
     "Ahora no" "\0"  // RideDetectionNotNow
     "Iniciar recorrido" "\0"  // RideDetectionStartRide
     "Iniciar entrenamiento" "\0"  // RideStartWorkout
@@ -932,29 +1071,78 @@ inline constexpr char kSpanishText[] =
     "talleres de bicis" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "INICIO" "\0"  // KycycleHomeTitle
+    "CONTROLES" "\0"  // KycycleControlsTitle
+    "INICIAR RECORRIDO" "\0"  // KycyclePreflightTitle
+    "DATOS DEL RECORRIDO" "\0"  // KycycleRideDataTitle
+    "RUTAS" "\0"  // KycycleRoutesTitle
+    "HISTORIAL" "\0"  // KycycleHistoryTitle
+    "AJUSTES" "\0"  // KycycleSettingsTitle
+    "MAPA" "\0"  // KycycleMapTitle
+    "RECORRIDO ACTUAL" "\0"  // KycycleLiveRideTitle
+    "DETALLE DEL RECORRIDO" "\0"  // KycycleRideDetailTitle
+    "RECORRIDO GUARDADO" "\0"  // KycycleRideSavedTitle
+    "Recorrido no disponible" "\0"  // KycycleRideUnavailable
+    "Recorrido %lu" "\0"  // KycycleRideNumber
+    "Recorrido %lu recuperado" "\0"  // KycycleRideRecovered
+    "MED %.1f   M\303\201X %.1f %s" "\0"  // KycycleAverageMaximum
+    "MED %.1f %s" "\0"  // KycycleAverageOnly
+    "Exportar" "\0"  // KycycleExport
+    "Atr\303\241s" "\0"  // KycycleBack
+    "Sin datos de ruta" "\0"  // KycycleNoRouteTrace
+    "Altitud sin registrar" "\0"  // KycycleElevationNotRecorded
+    "ALTITUD" "\0"  // KycycleElevationTitle
+    "Sin registrar" "\0"  // KycycleNotRecorded
+    "EN PAUSA / SIN GPS" "\0"  // KycyclePausedNoGps
+    "PAUSA AUTO / SIN GPS" "\0"  // KycycleAutoPausedNoGps
+    "Fuera de ruta" "\0"  // KycycleOffCourse
+    "Llegada" "\0"  // KycycleArrived
+    "A\303\261ade archivos GPX" "\0"  // KycycleAddGpxRoutes
+    "SIN RECORRIDOS GUARDADOS" "\0"  // KycycleNoSavedRides
+    "HISTORIAL NO DISPONIBLE" "\0"  // KycycleHistoryUnavailable
+    "Los recorridos completados aparecen aqu\303\255" "\0"  // KycycleCompletedRides
+    "Inserta una tarjeta microSD" "\0"  // KycycleInsertMicroSd
+    "Rumbo arriba" "\0"  // KycycleHeadingUp
+    "Norte arriba" "\0"  // KycycleNorthUp
+    "BRILLO" "\0"  // KycycleBrightness
+    "Guardado" "\0"  // KycycleSaved
+    "Error al guardar" "\0"  // KycycleSaveFailed
+    "No se pudo cargar el GPX" "\0"  // KycycleCouldNotLoadGpx
+    "Se requiere una microSD escribible" "\0"  // KycycleWritableSdRequired
+    "Error. Mant\303\251n para reintentar." "\0"  // KycycleSaveRetry
+    "TCX + FIT exportados" "\0"  // KycycleExported
+    "Error al exportar" "\0"  // KycycleExportFailed
+    "No se guard\303\263 el brillo" "\0"  // KycycleBrightnessSaveFailed
+    "Cerca" "\0"  // KycycleMapZoomNear
+    "Media" "\0"  // KycycleMapZoomMedium
+    "Lejos";  // KycycleMapZoomFar
 inline constexpr uint16_t kSpanishOffsets[] = {
     0, 11, 58, 78, 133, 189, 206, 256, 273, 299, 313, 343,
     360, 388, 398, 409, 421, 430, 438, 448, 458, 467, 478, 488,
     500, 512, 519, 530, 541, 549, 553, 563, 571, 584, 594, 600,
     611, 620, 631, 641, 649, 662, 672, 683, 693, 704, 713, 725,
-    736, 742, 753, 762, 780, 802, 824, 845, 878, 899, 957, 967,
-    1022, 1041, 1094, 1103, 1143, 1162, 1202, 1213, 1233, 1284, 1306, 1371,
-    1423, 1461, 1502, 1508, 1517, 1526, 1536, 1545, 1558, 1562, 1566, 1570,
-    1575, 1579, 1583, 1588, 1592, 1596, 1600, 1604, 1608, 1612, 1616, 1620,
-    1625, 1629, 1633, 1637, 1655, 1664, 1672, 1682, 1690, 1700, 1715, 1743,
-    1760, 1790, 1810, 1832, 1841, 1883, 1904, 1933, 1967, 1992, 2017, 2040,
-    2061, 2077, 2092, 2107, 2121, 2150, 2175, 2205, 2230, 2258, 2280, 2301,
-    2335, 2355, 2375, 2402, 2433, 2464, 2510, 2543, 2564, 2585, 2594, 2602,
-    2609, 2622, 2632, 2639, 2669, 2710, 2742, 2772, 2822, 2856, 2882, 2909,
-    2930, 2969, 2980, 3008, 3025, 3051, 3060, 3087, 3098, 3110, 3130, 3156,
-    3174, 3191, 3199, 3205, 3213, 3228, 3234, 3246, 3264, 3277, 3306, 3317,
-    3334, 3341, 3348, 3368, 3383, 3394, 3410, 3425, 3432, 3446, 3477, 3501,
-    3525, 3543, 3580, 3628, 3653, 3688, 3733, 3759, 3781, 3807, 3837, 3872,
-    3890, 3893, 3901, 3914, 3920, 3932, 3950, 3965, 3992,
+    736, 742, 751, 769, 791, 813, 834, 867, 888, 946, 956, 1011,
+    1030, 1083, 1092, 1132, 1151, 1191, 1202, 1222, 1273, 1295, 1360, 1412,
+    1450, 1491, 1497, 1506, 1515, 1525, 1534, 1547, 1551, 1555, 1559, 1564,
+    1568, 1572, 1577, 1581, 1585, 1589, 1593, 1597, 1601, 1605, 1609, 1614,
+    1618, 1622, 1626, 1644, 1653, 1661, 1671, 1679, 1689, 1704, 1732, 1749,
+    1779, 1799, 1821, 1830, 1872, 1893, 1922, 1956, 1981, 2006, 2029, 2050,
+    2066, 2081, 2096, 2110, 2139, 2164, 2194, 2219, 2247, 2269, 2290, 2324,
+    2344, 2364, 2391, 2422, 2453, 2499, 2532, 2553, 2574, 2583, 2591, 2598,
+    2611, 2621, 2628, 2658, 2699, 2731, 2761, 2811, 2845, 2871, 2898, 2919,
+    2958, 2969, 2997, 3014, 3040, 3049, 3076, 3087, 3099, 3119, 3145, 3163,
+    3180, 3188, 3194, 3202, 3217, 3223, 3235, 3253, 3266, 3295, 3306, 3323,
+    3330, 3337, 3357, 3372, 3383, 3399, 3414, 3421, 3435, 3466, 3490, 3514,
+    3532, 3569, 3617, 3642, 3677, 3722, 3748, 3770, 3796, 3826, 3861, 3879,
+    3882, 3890, 3903, 3909, 3921, 3939, 3954, 3981, 3986, 3993, 4003, 4021,
+    4041, 4047, 4057, 4065, 4070, 4087, 4109, 4128, 4152, 4166, 4191, 4215,
+    4227, 4236, 4243, 4261, 4283, 4291, 4305, 4324, 4345, 4359, 4367, 4387,
+    4412, 4436, 4478, 4506, 4519, 4532, 4539, 4548, 4565, 4590, 4625, 4657,
+    4678, 4696, 4720, 4726, 4732,
 };
 
-// fr: 213 strings, 4049 bytes.
+// fr: 257 strings, 4834 bytes.
 inline constexpr char kFrenchText[] =
     "Bienvenue" "\0"  // PairingWelcomeTitle
     "T\303\251l\303\251chargez Bicino et ajoutez\nvotre appareil." "\0"  // PairingWelcomeBody
@@ -1005,7 +1193,6 @@ inline constexpr char kFrenchText[] =
     "ARR\303\212T..." "\0"  // RideStatusEnding
     "TERMIN\303\211" "\0"  // RideStatusEnded
     "\303\211CHEC" "\0"  // RideStatusFailed
-    "moy. km/h" "\0"  // RideAverageSpeedUnit
     "Plus tard" "\0"  // RideDetectionNotNow
     "D\303\251marrer" "\0"  // RideDetectionStartRide
     "D\303\251marrer la s\303\251ance" "\0"  // RideStartWorkout
@@ -1168,29 +1355,78 @@ inline constexpr char kFrenchText[] =
     "ateliers v\303\251lo" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "ACCUEIL" "\0"  // KycycleHomeTitle
+    "COMMANDES" "\0"  // KycycleControlsTitle
+    "D\303\211MARRER LA SORTIE" "\0"  // KycyclePreflightTitle
+    "DONN\303\211ES DE SORTIE" "\0"  // KycycleRideDataTitle
+    "ITIN\303\211RAIRES" "\0"  // KycycleRoutesTitle
+    "HISTORIQUE" "\0"  // KycycleHistoryTitle
+    "R\303\211GLAGES" "\0"  // KycycleSettingsTitle
+    "CARTE" "\0"  // KycycleMapTitle
+    "SORTIE EN COURS" "\0"  // KycycleLiveRideTitle
+    "D\303\211TAIL DE LA SORTIE" "\0"  // KycycleRideDetailTitle
+    "SORTIE ENREGISTR\303\211E" "\0"  // KycycleRideSavedTitle
+    "Sortie indisponible" "\0"  // KycycleRideUnavailable
+    "Sortie %lu" "\0"  // KycycleRideNumber
+    "Sortie %lu r\303\251cup\303\251r\303\251e" "\0"  // KycycleRideRecovered
+    "MOY %.1f   MAX %.1f %s" "\0"  // KycycleAverageMaximum
+    "MOY %.1f %s" "\0"  // KycycleAverageOnly
+    "Exporter" "\0"  // KycycleExport
+    "Retour" "\0"  // KycycleBack
+    "Aucune trace" "\0"  // KycycleNoRouteTrace
+    "Altitude non enregistr\303\251e" "\0"  // KycycleElevationNotRecorded
+    "ALTITUDE" "\0"  // KycycleElevationTitle
+    "Non enregistr\303\251e" "\0"  // KycycleNotRecorded
+    "EN PAUSE / SANS GPS" "\0"  // KycyclePausedNoGps
+    "PAUSE AUTO / SANS GPS" "\0"  // KycycleAutoPausedNoGps
+    "Hors parcours" "\0"  // KycycleOffCourse
+    "Arriv\303\251" "\0"  // KycycleArrived
+    "Ajouter des fichiers GPX" "\0"  // KycycleAddGpxRoutes
+    "AUCUNE SORTIE ENREGISTR\303\211E" "\0"  // KycycleNoSavedRides
+    "HISTORIQUE INDISPONIBLE" "\0"  // KycycleHistoryUnavailable
+    "Les sorties termin\303\251es apparaissent ici" "\0"  // KycycleCompletedRides
+    "Ins\303\251rez une carte microSD" "\0"  // KycycleInsertMicroSd
+    "Cap en haut" "\0"  // KycycleHeadingUp
+    "Nord en haut" "\0"  // KycycleNorthUp
+    "LUMINOSIT\303\211" "\0"  // KycycleBrightness
+    "Enregistr\303\251" "\0"  // KycycleSaved
+    "\303\211chec de l'enregistrement" "\0"  // KycycleSaveFailed
+    "Impossible de charger le GPX" "\0"  // KycycleCouldNotLoadGpx
+    "Carte microSD inscriptible requise" "\0"  // KycycleWritableSdRequired
+    "\303\211chec. Maintenir pour r\303\251essayer." "\0"  // KycycleSaveRetry
+    "TCX + FIT export\303\251s" "\0"  // KycycleExported
+    "\303\211chec de l'export" "\0"  // KycycleExportFailed
+    "Luminosit\303\251 non enregistr\303\251e" "\0"  // KycycleBrightnessSaveFailed
+    "Proche" "\0"  // KycycleMapZoomNear
+    "Moyenne" "\0"  // KycycleMapZoomMedium
+    "Loin";  // KycycleMapZoomFar
 inline constexpr uint16_t kFrenchOffsets[] = {
     0, 10, 58, 76, 125, 182, 196, 248, 268, 296, 309, 341,
     358, 383, 391, 401, 414, 425, 433, 445, 456, 466, 477, 487,
     496, 508, 515, 523, 533, 541, 545, 554, 563, 572, 583, 589,
     598, 607, 617, 626, 635, 647, 658, 671, 682, 693, 702, 712,
-    721, 728, 738, 748, 758, 779, 795, 816, 851, 873, 930, 941,
-    978, 998, 1056, 1070, 1114, 1126, 1167, 1175, 1190, 1244, 1263, 1326,
-    1371, 1398, 1441, 1447, 1457, 1465, 1475, 1484, 1493, 1498, 1503, 1508,
-    1513, 1518, 1523, 1528, 1534, 1541, 1546, 1551, 1555, 1560, 1566, 1572,
-    1578, 1583, 1588, 1594, 1611, 1620, 1629, 1635, 1648, 1658, 1675, 1707,
-    1729, 1760, 1784, 1806, 1824, 1862, 1885, 1919, 1951, 1975, 1995, 2015,
-    2037, 2054, 2069, 2090, 2113, 2140, 2170, 2194, 2222, 2253, 2288, 2303,
-    2322, 2339, 2360, 2396, 2432, 2469, 2514, 2552, 2571, 2591, 2599, 2608,
-    2617, 2627, 2637, 2644, 2676, 2714, 2755, 2781, 2828, 2861, 2892, 2925,
-    2952, 2989, 3002, 3025, 3042, 3065, 3075, 3100, 3110, 3125, 3146, 3168,
-    3183, 3194, 3202, 3216, 3225, 3242, 3252, 3260, 3278, 3301, 3328, 3345,
-    3359, 3362, 3370, 3389, 3409, 3425, 3439, 3452, 3459, 3474, 3507, 3530,
-    3556, 3583, 3619, 3666, 3689, 3726, 3765, 3795, 3824, 3846, 3880, 3917,
-    3936, 3939, 3948, 3960, 3970, 3987, 4002, 4017, 4044,
+    721, 728, 738, 748, 769, 785, 806, 841, 863, 920, 931, 968,
+    988, 1046, 1060, 1104, 1116, 1157, 1165, 1180, 1234, 1253, 1316, 1361,
+    1388, 1431, 1437, 1447, 1455, 1465, 1474, 1483, 1488, 1493, 1498, 1503,
+    1508, 1513, 1518, 1524, 1531, 1536, 1541, 1545, 1550, 1556, 1562, 1568,
+    1573, 1578, 1584, 1601, 1610, 1619, 1625, 1638, 1648, 1665, 1697, 1719,
+    1750, 1774, 1796, 1814, 1852, 1875, 1909, 1941, 1965, 1985, 2005, 2027,
+    2044, 2059, 2080, 2103, 2130, 2160, 2184, 2212, 2243, 2278, 2293, 2312,
+    2329, 2350, 2386, 2422, 2459, 2504, 2542, 2561, 2581, 2589, 2598, 2607,
+    2617, 2627, 2634, 2666, 2704, 2745, 2771, 2818, 2851, 2882, 2915, 2942,
+    2979, 2992, 3015, 3032, 3055, 3065, 3090, 3100, 3115, 3136, 3158, 3173,
+    3184, 3192, 3206, 3215, 3232, 3242, 3250, 3268, 3291, 3318, 3335, 3349,
+    3352, 3360, 3379, 3399, 3415, 3429, 3442, 3449, 3464, 3497, 3520, 3546,
+    3573, 3609, 3656, 3679, 3716, 3755, 3785, 3814, 3836, 3870, 3907, 3926,
+    3929, 3938, 3950, 3960, 3977, 3992, 4007, 4034, 4039, 4047, 4057, 4077,
+    4096, 4109, 4120, 4130, 4136, 4152, 4173, 4193, 4213, 4224, 4248, 4271,
+    4283, 4292, 4299, 4312, 4338, 4347, 4364, 4384, 4406, 4420, 4428, 4453,
+    4480, 4504, 4544, 4571, 4583, 4596, 4608, 4620, 4647, 4676, 4711, 4746,
+    4766, 4785, 4814, 4821, 4829,
 };
 
-// it: 213 strings, 3800 bytes.
+// it: 257 strings, 4555 bytes.
 inline constexpr char kItalianText[] =
     "Benvenuto" "\0"  // PairingWelcomeTitle
     "Scarica Bicino e aggiungi\nil nuovo dispositivo." "\0"  // PairingWelcomeBody
@@ -1241,7 +1477,6 @@ inline constexpr char kItalianText[] =
     "FINE..." "\0"  // RideStatusEnding
     "TERMINATO" "\0"  // RideStatusEnded
     "ERRORE" "\0"  // RideStatusFailed
-    "media km/h" "\0"  // RideAverageSpeedUnit
     "Non ora" "\0"  // RideDetectionNotNow
     "Avvia uscita" "\0"  // RideDetectionStartRide
     "Avvia allenamento" "\0"  // RideStartWorkout
@@ -1404,29 +1639,78 @@ inline constexpr char kItalianText[] =
     "officine bici" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "HOME" "\0"  // KycycleHomeTitle
+    "CONTROLLI" "\0"  // KycycleControlsTitle
+    "AVVIARE L'USCITA" "\0"  // KycyclePreflightTitle
+    "DATI DELL'USCITA" "\0"  // KycycleRideDataTitle
+    "PERCORSO" "\0"  // KycycleRoutesTitle
+    "CRONOLOGIA" "\0"  // KycycleHistoryTitle
+    "IMPOSTAZIONI" "\0"  // KycycleSettingsTitle
+    "MAPPA" "\0"  // KycycleMapTitle
+    "USCITA IN CORSO" "\0"  // KycycleLiveRideTitle
+    "DETTAGLIO DELL'USCITA" "\0"  // KycycleRideDetailTitle
+    "USCITA SALVATA" "\0"  // KycycleRideSavedTitle
+    "Uscita non disponibile" "\0"  // KycycleRideUnavailable
+    "Uscita %lu" "\0"  // KycycleRideNumber
+    "Uscita %lu recuperata" "\0"  // KycycleRideRecovered
+    "MED %.1f   MAX %.1f %s" "\0"  // KycycleAverageMaximum
+    "MED %.1f %s" "\0"  // KycycleAverageOnly
+    "Esporta" "\0"  // KycycleExport
+    "Indietro" "\0"  // KycycleBack
+    "Nessuna traccia" "\0"  // KycycleNoRouteTrace
+    "Altitudine non registrata" "\0"  // KycycleElevationNotRecorded
+    "ALTITUDINE" "\0"  // KycycleElevationTitle
+    "Non registrata" "\0"  // KycycleNotRecorded
+    "IN PAUSA / NO GPS" "\0"  // KycyclePausedNoGps
+    "PAUSA AUTO / NO GPS" "\0"  // KycycleAutoPausedNoGps
+    "Fuori percorso" "\0"  // KycycleOffCourse
+    "Arrivato" "\0"  // KycycleArrived
+    "Aggiungi file GPX" "\0"  // KycycleAddGpxRoutes
+    "NESSUNA USCITA SALVATA" "\0"  // KycycleNoSavedRides
+    "CRONOLOGIA NON DISPONIBILE" "\0"  // KycycleHistoryUnavailable
+    "OGNI USCITA COMPLETATA APPARE QUI" "\0"  // KycycleCompletedRides
+    "Inserisci una scheda microSD" "\0"  // KycycleInsertMicroSd
+    "Direzione su" "\0"  // KycycleHeadingUp
+    "Nord in alto" "\0"  // KycycleNorthUp
+    "LUMINOSIT\303\200" "\0"  // KycycleBrightness
+    "Salvato" "\0"  // KycycleSaved
+    "Salvataggio non riuscito" "\0"  // KycycleSaveFailed
+    "Impossibile caricare il GPX" "\0"  // KycycleCouldNotLoadGpx
+    "Serve una microSD scrivibile" "\0"  // KycycleWritableSdRequired
+    "Errore. Tieni premuto per riprovare." "\0"  // KycycleSaveRetry
+    "TCX + FIT esportati" "\0"  // KycycleExported
+    "Esportazione non riuscita" "\0"  // KycycleExportFailed
+    "Luminosit\303\240 non salvata" "\0"  // KycycleBrightnessSaveFailed
+    "Vicino" "\0"  // KycycleMapZoomNear
+    "Media" "\0"  // KycycleMapZoomMedium
+    "Lontano";  // KycycleMapZoomFar
 inline constexpr uint16_t kItalianOffsets[] = {
     0, 10, 58, 77, 135, 193, 208, 252, 267, 290, 305, 334,
     350, 377, 387, 398, 410, 419, 427, 437, 448, 458, 469, 478,
     489, 501, 508, 520, 528, 536, 540, 549, 557, 567, 575, 585,
     595, 604, 614, 622, 634, 645, 657, 669, 675, 686, 695, 703,
-    713, 720, 731, 739, 752, 770, 791, 805, 837, 851, 903, 909,
-    953, 968, 1019, 1028, 1060, 1079, 1111, 1119, 1134, 1183, 1202, 1267,
-    1315, 1345, 1388, 1394, 1402, 1410, 1420, 1429, 1439, 1443, 1447, 1451,
-    1455, 1459, 1463, 1467, 1471, 1475, 1479, 1483, 1487, 1491, 1495, 1499,
-    1503, 1507, 1511, 1515, 1529, 1538, 1544, 1553, 1566, 1576, 1592, 1621,
-    1637, 1664, 1685, 1707, 1723, 1760, 1777, 1812, 1843, 1872, 1890, 1912,
-    1934, 1948, 1965, 1980, 1995, 2016, 2043, 2066, 2090, 2115, 2144, 2164,
-    2193, 2207, 2223, 2251, 2282, 2310, 2361, 2390, 2415, 2435, 2442, 2454,
-    2461, 2474, 2482, 2491, 2516, 2552, 2590, 2621, 2668, 2701, 2724, 2757,
-    2782, 2814, 2828, 2851, 2865, 2887, 2896, 2919, 2931, 2946, 2964, 2986,
-    3004, 3015, 3022, 3038, 3045, 3059, 3065, 3073, 3089, 3102, 3130, 3143,
-    3157, 3164, 3172, 3189, 3204, 3217, 3231, 3243, 3250, 3262, 3290, 3314,
-    3335, 3360, 3397, 3441, 3465, 3500, 3539, 3567, 3595, 3617, 3646, 3675,
-    3699, 3702, 3709, 3720, 3726, 3739, 3753, 3768, 3795,
+    713, 720, 728, 741, 759, 780, 794, 826, 840, 892, 898, 942,
+    957, 1008, 1017, 1049, 1068, 1100, 1108, 1123, 1172, 1191, 1256, 1304,
+    1334, 1377, 1383, 1391, 1399, 1409, 1418, 1428, 1432, 1436, 1440, 1444,
+    1448, 1452, 1456, 1460, 1464, 1468, 1472, 1476, 1480, 1484, 1488, 1492,
+    1496, 1500, 1504, 1518, 1527, 1533, 1542, 1555, 1565, 1581, 1610, 1626,
+    1653, 1674, 1696, 1712, 1749, 1766, 1801, 1832, 1861, 1879, 1901, 1923,
+    1937, 1954, 1969, 1984, 2005, 2032, 2055, 2079, 2104, 2133, 2153, 2182,
+    2196, 2212, 2240, 2271, 2299, 2350, 2379, 2404, 2424, 2431, 2443, 2450,
+    2463, 2471, 2480, 2505, 2541, 2579, 2610, 2657, 2690, 2713, 2746, 2771,
+    2803, 2817, 2840, 2854, 2876, 2885, 2908, 2920, 2935, 2953, 2975, 2993,
+    3004, 3011, 3027, 3034, 3048, 3054, 3062, 3078, 3091, 3119, 3132, 3146,
+    3153, 3161, 3178, 3193, 3206, 3220, 3232, 3239, 3251, 3279, 3303, 3324,
+    3349, 3386, 3430, 3454, 3489, 3528, 3556, 3584, 3606, 3635, 3664, 3688,
+    3691, 3698, 3709, 3715, 3728, 3742, 3757, 3784, 3789, 3794, 3804, 3821,
+    3838, 3847, 3858, 3871, 3877, 3893, 3915, 3930, 3953, 3964, 3986, 4009,
+    4021, 4029, 4038, 4054, 4080, 4091, 4106, 4124, 4144, 4159, 4168, 4186,
+    4209, 4236, 4270, 4299, 4312, 4325, 4337, 4345, 4370, 4398, 4427, 4464,
+    4484, 4510, 4534, 4541, 4547,
 };
 
-// zh-Hans: 213 strings, 3855 bytes.
+// zh-Hans: 257 strings, 4479 bytes.
 inline constexpr char kChineseSimplifiedText[] =
     "\346\254\242\350\277\216" "\0"  // PairingWelcomeTitle
     "\344\270\213\350\275\275 Bicino \345\272\224\347\224\250\n\345\271\266\346\267\273\345\212\240\346\226\260\350\256\276\345\244\207" "\0"  // PairingWelcomeBody
@@ -1477,7 +1761,6 @@ inline constexpr char kChineseSimplifiedText[] =
     "\346\255\243\345\234\250\347\273\223\346\235\237" "\0"  // RideStatusEnding
     "\345\267\262\347\273\223\346\235\237" "\0"  // RideStatusEnded
     "\345\244\261\350\264\245" "\0"  // RideStatusFailed
-    "\345\271\263\345\235\207 km/h" "\0"  // RideAverageSpeedUnit
     "\344\273\245\345\220\216" "\0"  // RideDetectionNotNow
     "\345\274\200\345\247\213\351\252\221\350\241\214" "\0"  // RideDetectionStartRide
     "\345\274\200\345\247\213\344\275\223\350\203\275\350\256\255\347\273\203" "\0"  // RideStartWorkout
@@ -1640,29 +1923,78 @@ inline constexpr char kChineseSimplifiedText[] =
     "\350\207\252\350\241\214\350\275\246\345\272\227" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "\344\270\273\351\241\265" "\0"  // KycycleHomeTitle
+    "\346\216\247\345\210\266" "\0"  // KycycleControlsTitle
+    "\345\274\200\345\247\213\351\252\221\350\241\214" "\0"  // KycyclePreflightTitle
+    "\351\252\221\350\241\214\346\225\260\346\215\256" "\0"  // KycycleRideDataTitle
+    "\350\267\257\347\272\277" "\0"  // KycycleRoutesTitle
+    "\345\216\206\345\217\262" "\0"  // KycycleHistoryTitle
+    "\350\256\276\347\275\256" "\0"  // KycycleSettingsTitle
+    "\345\234\260\345\233\276" "\0"  // KycycleMapTitle
+    "\345\256\236\346\227\266\351\252\221\350\241\214" "\0"  // KycycleLiveRideTitle
+    "\351\252\221\350\241\214\350\257\246\346\203\205" "\0"  // KycycleRideDetailTitle
+    "\351\252\221\350\241\214\345\267\262\344\277\235\345\255\230" "\0"  // KycycleRideSavedTitle
+    "\351\252\221\350\241\214\344\270\215\345\217\257\347\224\250" "\0"  // KycycleRideUnavailable
+    "\351\252\221\350\241\214 %lu" "\0"  // KycycleRideNumber
+    "\351\252\221\350\241\214 %lu \345\267\262\346\201\242\345\244\215" "\0"  // KycycleRideRecovered
+    "\345\235\207 %.1f   \345\263\260\345\200\274 %.1f %s" "\0"  // KycycleAverageMaximum
+    "\345\235\207\345\200\274 %.1f %s" "\0"  // KycycleAverageOnly
+    "\345\257\274\345\207\272" "\0"  // KycycleExport
+    "\350\277\224\345\233\236" "\0"  // KycycleBack
+    "\346\227\240\350\275\250\350\277\271\346\225\260\346\215\256" "\0"  // KycycleNoRouteTrace
+    "\346\234\252\350\256\260\345\275\225\346\265\267\346\213\224" "\0"  // KycycleElevationNotRecorded
+    "\346\265\267\346\213\224" "\0"  // KycycleElevationTitle
+    "\346\234\252\350\256\260\345\275\225" "\0"  // KycycleNotRecorded
+    "\345\267\262\346\232\202\345\201\234 / \346\227\240 GPS" "\0"  // KycyclePausedNoGps
+    "\350\207\252\345\212\250\346\232\202\345\201\234 / \346\227\240 GPS" "\0"  // KycycleAutoPausedNoGps
+    "\345\201\217\347\246\273\350\267\257\347\272\277" "\0"  // KycycleOffCourse
+    "\345\267\262\345\210\260\350\276\276" "\0"  // KycycleArrived
+    "\346\267\273\345\212\240 GPX \346\226\207\344\273\266" "\0"  // KycycleAddGpxRoutes
+    "\346\262\241\346\234\211\345\267\262\344\277\235\345\255\230\347\232\204\351\252\221\350\241\214" "\0"  // KycycleNoSavedRides
+    "\345\216\206\345\217\262\344\270\215\345\217\257\347\224\250" "\0"  // KycycleHistoryUnavailable
+    "\345\267\262\345\256\214\346\210\220\347\232\204\351\252\221\350\241\214\344\274\232\346\230\276\347\244\272\345\234\250\350\277\231\351\207\214" "\0"  // KycycleCompletedRides
+    "\346\217\222\345\205\245 microSD \345\215\241" "\0"  // KycycleInsertMicroSd
+    "\350\210\252\345\220\221\346\234\235\344\270\212" "\0"  // KycycleHeadingUp
+    "\345\214\227\345\220\221\346\234\235\344\270\212" "\0"  // KycycleNorthUp
+    "\344\272\256\345\272\246" "\0"  // KycycleBrightness
+    "\345\267\262\344\277\235\345\255\230" "\0"  // KycycleSaved
+    "\344\277\235\345\255\230\345\244\261\350\264\245" "\0"  // KycycleSaveFailed
+    "\346\227\240\346\263\225\345\212\240\350\275\275 GPX" "\0"  // KycycleCouldNotLoadGpx
+    "\351\234\200\350\246\201\345\217\257\345\206\231 microSD \345\215\241" "\0"  // KycycleWritableSdRequired
+    "\344\277\235\345\255\230\345\244\261\350\264\245\343\200\202\351\225\277\346\214\211\351\207\215\350\257\225\343\200\202" "\0"  // KycycleSaveRetry
+    "\345\267\262\345\257\274\345\207\272 TCX + FIT" "\0"  // KycycleExported
+    "\345\257\274\345\207\272\345\244\261\350\264\245" "\0"  // KycycleExportFailed
+    "\346\227\240\346\263\225\344\277\235\345\255\230\344\272\256\345\272\246" "\0"  // KycycleBrightnessSaveFailed
+    "\350\277\221" "\0"  // KycycleMapZoomNear
+    "\344\270\255" "\0"  // KycycleMapZoomMedium
+    "\350\277\234";  // KycycleMapZoomFar
 inline constexpr uint16_t kChineseSimplifiedOffsets[] = {
     0, 7, 47, 63, 121, 170, 186, 223, 237, 265, 281, 306,
     323, 339, 346, 359, 366, 379, 392, 405, 420, 435, 450, 466,
     482, 496, 508, 517, 526, 535, 539, 546, 556, 566, 575, 588,
     597, 608, 621, 631, 645, 656, 669, 682, 695, 708, 718, 731,
-    741, 748, 760, 767, 780, 799, 825, 844, 875, 891, 951, 964,
-    1002, 1021, 1061, 1074, 1100, 1119, 1150, 1163, 1179, 1219, 1235, 1291,
-    1342, 1367, 1395, 1401, 1408, 1415, 1427, 1438, 1448, 1455, 1462, 1469,
-    1476, 1483, 1490, 1497, 1502, 1507, 1512, 1517, 1522, 1527, 1532, 1537,
-    1542, 1548, 1554, 1560, 1579, 1590, 1603, 1616, 1629, 1642, 1663, 1688,
-    1709, 1731, 1753, 1772, 1785, 1813, 1826, 1845, 1867, 1886, 1908, 1921,
-    1934, 1956, 1969, 1988, 2004, 2038, 2060, 2085, 2113, 2143, 2162, 2178,
-    2197, 2216, 2232, 2266, 2294, 2331, 2370, 2404, 2431, 2449, 2456, 2463,
-    2470, 2483, 2496, 2503, 2531, 2568, 2599, 2618, 2661, 2690, 2724, 2755,
-    2786, 2814, 2831, 2853, 2871, 2896, 2917, 2944, 2957, 2973, 2993, 3009,
-    3022, 3035, 3042, 3049, 3056, 3075, 3088, 3098, 3114, 3133, 3161, 3180,
-    3193, 3200, 3207, 3226, 3239, 3249, 3265, 3278, 3285, 3296, 3325, 3347,
-    3375, 3403, 3432, 3484, 3511, 3552, 3586, 3611, 3636, 3664, 3710, 3738,
-    3760, 3764, 3771, 3778, 3785, 3795, 3808, 3823, 3850,
+    741, 748, 755, 768, 787, 813, 832, 863, 879, 939, 952, 990,
+    1009, 1049, 1062, 1088, 1107, 1138, 1151, 1167, 1207, 1223, 1279, 1330,
+    1355, 1383, 1389, 1396, 1403, 1415, 1426, 1436, 1443, 1450, 1457, 1464,
+    1471, 1478, 1485, 1490, 1495, 1500, 1505, 1510, 1515, 1520, 1525, 1530,
+    1536, 1542, 1548, 1567, 1578, 1591, 1604, 1617, 1630, 1651, 1676, 1697,
+    1719, 1741, 1760, 1773, 1801, 1814, 1833, 1855, 1874, 1896, 1909, 1922,
+    1944, 1957, 1976, 1992, 2026, 2048, 2073, 2101, 2131, 2150, 2166, 2185,
+    2204, 2220, 2254, 2282, 2319, 2358, 2392, 2419, 2437, 2444, 2451, 2458,
+    2471, 2484, 2491, 2519, 2556, 2587, 2606, 2649, 2678, 2712, 2743, 2774,
+    2802, 2819, 2841, 2859, 2884, 2905, 2932, 2945, 2961, 2981, 2997, 3010,
+    3023, 3030, 3037, 3044, 3063, 3076, 3086, 3102, 3121, 3149, 3168, 3181,
+    3188, 3195, 3214, 3227, 3237, 3253, 3266, 3273, 3284, 3313, 3335, 3363,
+    3391, 3420, 3472, 3499, 3540, 3574, 3599, 3624, 3652, 3698, 3726, 3748,
+    3752, 3759, 3766, 3773, 3783, 3796, 3811, 3838, 3843, 3850, 3857, 3870,
+    3883, 3890, 3897, 3904, 3911, 3924, 3937, 3953, 3969, 3980, 4001, 4027,
+    4042, 4049, 4056, 4072, 4088, 4095, 4105, 4125, 4148, 4161, 4171, 4189,
+    4214, 4230, 4267, 4286, 4299, 4312, 4319, 4329, 4342, 4359, 4384, 4415,
+    4435, 4448, 4467, 4471, 4475,
 };
 
-// zh-Hant: 213 strings, 3851 bytes.
+// zh-Hant: 257 strings, 4481 bytes.
 inline constexpr char kChineseTraditionalText[] =
     "\346\255\241\350\277\216" "\0"  // PairingWelcomeTitle
     "\344\270\213\350\274\211 Bicino App\n\344\270\246\345\212\240\345\205\245\346\226\260\350\243\235\347\275\256" "\0"  // PairingWelcomeBody
@@ -1713,7 +2045,6 @@ inline constexpr char kChineseTraditionalText[] =
     "\346\255\243\345\234\250\347\265\220\346\235\237" "\0"  // RideStatusEnding
     "\345\267\262\347\265\220\346\235\237" "\0"  // RideStatusEnded
     "\345\244\261\346\225\227" "\0"  // RideStatusFailed
-    "\345\271\263\345\235\207 km/h" "\0"  // RideAverageSpeedUnit
     "\347\250\215\345\276\214" "\0"  // RideDetectionNotNow
     "\351\226\213\345\247\213\351\250\216\350\241\214" "\0"  // RideDetectionStartRide
     "\351\226\213\345\247\213\351\253\224\350\203\275\350\250\223\347\267\264" "\0"  // RideStartWorkout
@@ -1876,26 +2207,75 @@ inline constexpr char kChineseTraditionalText[] =
     "\345\226\256\350\273\212\345\272\227" "\0"  // NearbyAbsentBikeShops
     "Connect iPhone" "\0"  // WorldRadioConnectIphone
     "Open Bicino on your iPhone" "\0"  // WorldRadioOpenBicino
-    "NEXT";  // WorldRadioNext
+    "NEXT" "\0"  // WorldRadioNext
+    "\344\270\273\351\240\201" "\0"  // KycycleHomeTitle
+    "\346\216\247\345\210\266" "\0"  // KycycleControlsTitle
+    "\351\226\213\345\247\213\351\250\216\350\241\214" "\0"  // KycyclePreflightTitle
+    "\351\250\216\350\241\214\350\263\207\346\226\231" "\0"  // KycycleRideDataTitle
+    "\350\267\257\347\267\232" "\0"  // KycycleRoutesTitle
+    "\346\255\267\345\217\262" "\0"  // KycycleHistoryTitle
+    "\350\250\255\345\256\232" "\0"  // KycycleSettingsTitle
+    "\345\234\260\345\234\226" "\0"  // KycycleMapTitle
+    "\345\215\263\346\231\202\351\250\216\350\241\214" "\0"  // KycycleLiveRideTitle
+    "\351\250\216\350\241\214\350\251\263\346\203\205" "\0"  // KycycleRideDetailTitle
+    "\351\250\216\350\241\214\345\267\262\345\204\262\345\255\230" "\0"  // KycycleRideSavedTitle
+    "\351\250\216\350\241\214\347\204\241\346\263\225\344\275\277\347\224\250" "\0"  // KycycleRideUnavailable
+    "\351\250\216\350\241\214 %lu" "\0"  // KycycleRideNumber
+    "\351\250\216\350\241\214 %lu \345\267\262\346\201\242\345\276\251" "\0"  // KycycleRideRecovered
+    "\345\235\207 %.1f   \346\234\200\351\253\230 %.1f %s" "\0"  // KycycleAverageMaximum
+    "\345\235\207\345\200\274 %.1f %s" "\0"  // KycycleAverageOnly
+    "\345\214\257\345\207\272" "\0"  // KycycleExport
+    "\350\277\224\345\233\236" "\0"  // KycycleBack
+    "\347\204\241\350\273\214\350\267\241\350\263\207\346\226\231" "\0"  // KycycleNoRouteTrace
+    "\346\234\252\350\250\230\351\214\204\346\265\267\346\213\224" "\0"  // KycycleElevationNotRecorded
+    "\346\265\267\346\213\224" "\0"  // KycycleElevationTitle
+    "\346\234\252\350\250\230\351\214\204" "\0"  // KycycleNotRecorded
+    "\345\267\262\346\232\253\345\201\234 / \347\204\241 GPS" "\0"  // KycyclePausedNoGps
+    "\350\207\252\345\213\225\346\232\253\345\201\234 / \347\204\241 GPS" "\0"  // KycycleAutoPausedNoGps
+    "\345\201\217\351\233\242\350\267\257\347\267\232" "\0"  // KycycleOffCourse
+    "\345\267\262\346\212\265\351\201\224" "\0"  // KycycleArrived
+    "\346\226\260\345\242\236 GPX \346\252\224\346\241\210" "\0"  // KycycleAddGpxRoutes
+    "\346\262\222\346\234\211\345\267\262\345\204\262\345\255\230\347\232\204\351\250\216\350\241\214" "\0"  // KycycleNoSavedRides
+    "\346\255\267\345\217\262\347\204\241\346\263\225\344\275\277\347\224\250" "\0"  // KycycleHistoryUnavailable
+    "\345\267\262\345\256\214\346\210\220\347\232\204\351\250\216\350\241\214\346\234\203\351\241\257\347\244\272\345\234\250\351\200\231\350\243\241" "\0"  // KycycleCompletedRides
+    "\346\217\222\345\205\245 microSD \345\215\241" "\0"  // KycycleInsertMicroSd
+    "\350\210\252\345\220\221\346\234\235\344\270\212" "\0"  // KycycleHeadingUp
+    "\345\214\227\345\220\221\346\234\235\344\270\212" "\0"  // KycycleNorthUp
+    "\344\272\256\345\272\246" "\0"  // KycycleBrightness
+    "\345\267\262\345\204\262\345\255\230" "\0"  // KycycleSaved
+    "\345\204\262\345\255\230\345\244\261\346\225\227" "\0"  // KycycleSaveFailed
+    "\347\204\241\346\263\225\350\274\211\345\205\245 GPX" "\0"  // KycycleCouldNotLoadGpx
+    "\351\234\200\350\246\201\345\217\257\345\257\253 microSD \345\215\241" "\0"  // KycycleWritableSdRequired
+    "\345\204\262\345\255\230\345\244\261\346\225\227\343\200\202\351\225\267\346\214\211\351\207\215\350\251\246\343\200\202" "\0"  // KycycleSaveRetry
+    "\345\267\262\345\214\257\345\207\272 TCX + FIT" "\0"  // KycycleExported
+    "\345\214\257\345\207\272\345\244\261\346\225\227" "\0"  // KycycleExportFailed
+    "\347\204\241\346\263\225\345\204\262\345\255\230\344\272\256\345\272\246" "\0"  // KycycleBrightnessSaveFailed
+    "\350\277\221" "\0"  // KycycleMapZoomNear
+    "\344\270\255" "\0"  // KycycleMapZoomMedium
+    "\351\201\240";  // KycycleMapZoomFar
 inline constexpr uint16_t kChineseTraditionalOffsets[] = {
     0, 7, 44, 60, 118, 167, 183, 220, 234, 262, 275, 300,
     317, 333, 340, 353, 360, 373, 386, 399, 414, 429, 444, 460,
     476, 490, 502, 511, 520, 529, 533, 540, 550, 560, 569, 582,
     591, 602, 615, 625, 639, 650, 663, 676, 689, 702, 712, 725,
-    735, 742, 754, 761, 774, 793, 819, 838, 869, 885, 945, 958,
-    996, 1015, 1055, 1068, 1094, 1113, 1144, 1157, 1173, 1213, 1229, 1285,
-    1339, 1364, 1392, 1398, 1405, 1412, 1424, 1435, 1445, 1452, 1459, 1466,
-    1473, 1480, 1487, 1494, 1499, 1504, 1509, 1514, 1519, 1524, 1529, 1534,
-    1539, 1545, 1551, 1557, 1576, 1587, 1600, 1613, 1626, 1639, 1657, 1682,
-    1700, 1722, 1744, 1760, 1770, 1798, 1811, 1830, 1855, 1874, 1896, 1909,
-    1922, 1944, 1957, 1976, 1992, 2025, 2047, 2072, 2099, 2129, 2148, 2164,
-    2183, 2202, 2218, 2250, 2284, 2321, 2360, 2397, 2424, 2442, 2449, 2456,
-    2463, 2476, 2489, 2496, 2524, 2561, 2592, 2611, 2654, 2683, 2717, 2748,
-    2782, 2810, 2827, 2849, 2867, 2892, 2913, 2940, 2950, 2969, 2989, 3008,
-    3021, 3034, 3041, 3048, 3055, 3074, 3087, 3097, 3113, 3132, 3157, 3176,
-    3189, 3196, 3203, 3222, 3235, 3245, 3258, 3271, 3278, 3289, 3318, 3343,
-    3371, 3399, 3428, 3480, 3507, 3548, 3582, 3607, 3632, 3663, 3709, 3737,
-    3759, 3763, 3770, 3777, 3784, 3794, 3804, 3819, 3846,
+    735, 742, 749, 762, 781, 807, 826, 857, 873, 933, 946, 984,
+    1003, 1043, 1056, 1082, 1101, 1132, 1145, 1161, 1201, 1217, 1273, 1327,
+    1352, 1380, 1386, 1393, 1400, 1412, 1423, 1433, 1440, 1447, 1454, 1461,
+    1468, 1475, 1482, 1487, 1492, 1497, 1502, 1507, 1512, 1517, 1522, 1527,
+    1533, 1539, 1545, 1564, 1575, 1588, 1601, 1614, 1627, 1645, 1670, 1688,
+    1710, 1732, 1748, 1758, 1786, 1799, 1818, 1843, 1862, 1884, 1897, 1910,
+    1932, 1945, 1964, 1980, 2013, 2035, 2060, 2087, 2117, 2136, 2152, 2171,
+    2190, 2206, 2238, 2272, 2309, 2348, 2385, 2412, 2430, 2437, 2444, 2451,
+    2464, 2477, 2484, 2512, 2549, 2580, 2599, 2642, 2671, 2705, 2736, 2770,
+    2798, 2815, 2837, 2855, 2880, 2901, 2928, 2938, 2957, 2977, 2996, 3009,
+    3022, 3029, 3036, 3043, 3062, 3075, 3085, 3101, 3120, 3145, 3164, 3177,
+    3184, 3191, 3210, 3223, 3233, 3246, 3259, 3266, 3277, 3306, 3331, 3359,
+    3387, 3416, 3468, 3495, 3536, 3570, 3595, 3620, 3651, 3697, 3725, 3747,
+    3751, 3758, 3765, 3772, 3782, 3792, 3807, 3834, 3839, 3846, 3853, 3866,
+    3879, 3886, 3893, 3900, 3907, 3920, 3933, 3949, 3968, 3979, 4000, 4026,
+    4041, 4048, 4055, 4071, 4087, 4094, 4104, 4124, 4147, 4160, 4170, 4188,
+    4213, 4232, 4269, 4288, 4301, 4314, 4321, 4331, 4344, 4361, 4386, 4417,
+    4437, 4450, 4469, 4473, 4477,
 };
 
 struct Table {

@@ -79,6 +79,9 @@
 #include "ride_diagnostics_http.hpp"
 #include "ui_scheduler.hpp"
 #include "waitingScr.hpp"
+#ifdef KYCYCLE_STANDALONE_UI
+#include "kycyclePages.hpp"
+#endif
 #include "workout_telemetry_runtime.hpp"
 #include "panelSelect.hpp"
 #include "axp2101.hpp"
@@ -1411,8 +1414,12 @@ static void processIdleShutdown() {
   activity.position = stats.gpsSource;
   const uint32_t nowMs = millis();
   auto nextTracker = shutdownTracker;
+  bool inUse = activity.inUse(nowMs);
+#ifdef KYCYCLE_STANDALONE_UI
+  inUse = inUse || kycycle_pages::rideInProgress();
+#endif
   const auto result = nextTracker.update(
-      nowMs, activity.inUse(nowMs),
+      nowMs, inUse,
       mapRenderSettings.disconnectedSleepTimeoutSeconds,
       bleNavServer.isOwnershipClaimed(), currentGnssMotionHold());
 
@@ -1726,19 +1733,21 @@ void setup() {
       storage.getSdLoaded() ? "{\"available\":true}"
                             : "{\"available\":false}");
   boot_diagnostics::completeStage(boot_diagnostics::Stage::Storage);
-  // Present the real waiting screen before map recovery. Recovery validates
-  // map-wide assets on this task, so it takes longer as the installed map
-  // grows, while the waiting screen needs neither the map nor BLE. Render one
-  // frame without running LVGL timers or input; the screen stays static until
-  // loop(). Recovery still precedes the diagnostics writer, Wi-Fi preparation,
-  // BLE and boot acceptance, so map failures keep OTA rollback and safe mode.
+  // Render one startup frame before map recovery can block on storage. Keep
+  // the frame static: no LVGL timers or input until loop().
   boot_diagnostics::enterStage(boot_diagnostics::Stage::UserInterface);
   startUserInterface();
   board::startup::beginInput();
+#ifdef KYCYCLE_STANDALONE_UI
+  lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), 0);
+#else
   lv_screen_load(waitingScreen);
+#endif
   lv_refr_now(display);
+#ifndef KYCYCLE_STANDALONE_UI
   (void)ride_diagnostics::record(ride_diagnostics::Level::Info, "boot",
                                  "waiting_screen", "{}");
+#endif
   boot_diagnostics::completeStage(boot_diagnostics::Stage::UserInterface);
   boot_diagnostics::enterStage(boot_diagnostics::Stage::MapRecovery);
 
@@ -1991,6 +2000,9 @@ void setup() {
   gps.gpsData.longitude = gps.getLon();
   log_i("Checkpoint B: Position Data Initialized");
 
+#ifdef KYCYCLE_STANDALONE_UI
+  kycycle_pages::begin();
+#endif
   position_source::startTask();
   log_i("Checkpoint C: Position source startup requested");
 
@@ -2038,7 +2050,6 @@ void setup() {
     }
   }
 
-  // The waiting screen was already presented before map recovery.
   boot_diagnostics::completeStage(
       boot_diagnostics::Stage::ApplicationServices);
 
@@ -2069,8 +2080,9 @@ void setup() {
   log_i("Default map center set while waiting for app GPS");
 #endif
 
-  // Show waiting screen - will transition to map when GPS is received via BLE.
-  // Waveshare boards presented it before map recovery.
+#ifdef KYCYCLE_STANDALONE_UI
+  kycycle_pages::openHome();
+#endif
   displayInactivityPolicy.begin(millis());
 
   mapTransferHttp.resumePendingActivations();
@@ -2497,6 +2509,9 @@ void loop() {
   // Process app-provided GPS transitions before any periodic work that can
   // briefly block on display, sensor, BLE, or debug output.
   checkPendingMapTransition();
+#ifdef KYCYCLE_STANDALONE_UI
+  kycycle_pages::service(millis());
+#endif
 
   // Sample the screen-cycle button before LVGL can start a synchronous vector
   // redraw. updateMainScreen() also defers while the raw input is active.

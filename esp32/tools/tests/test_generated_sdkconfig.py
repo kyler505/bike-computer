@@ -17,6 +17,7 @@ from generated_sdkconfig import (
     GeneratedSdkconfigError,
     WAVESHARE_PLATFORM_ARCHIVE_SHA256,
     WAVESHARE_PLATFORM_PACKAGES_SHA256,
+    _core_attestation,
     _default_platformio_core_dir,
     _runtime_provenance,
     core_input_key,
@@ -175,6 +176,8 @@ class GeneratedSdkconfigTests(unittest.TestCase):
             "tools/firmware_runtime.py",
             "tools/firmware_compile_cache.py",
             "tools/shared_firmware_cache.py",
+            "tools/firmware_cache_stats.py",
+            "tools/firmware_fast_build.py",
         ):
             path = project / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -987,6 +990,74 @@ class GeneratedSdkconfigTests(unittest.TestCase):
                 self.assertFalse(
                     (external / "WAVESHARE_AMOLED_175/quarantine").exists()
                 )
+
+    def test_core_attestation_cache_reuses_unchanged_tree_and_invalidates(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "platformio.ini").write_text(
+                "[env:WAVESHARE_AMOLED_175]\nplatform = test\n",
+                encoding="utf-8",
+            )
+            (project / "sdkconfig.defaults").write_text(
+                GENERATED_CONFIG, encoding="utf-8"
+            )
+            with self.fake_core(project):
+                first = _core_attestation(project, "WAVESHARE_AMOLED_175")
+                self.assertIsInstance(first, dict)
+                with patch(
+                    "generated_sdkconfig._tree_sha256",
+                    side_effect=AssertionError(
+                        "unchanged core tree must reuse persisted attestation"
+                    ),
+                ):
+                    self.assertEqual(
+                        _core_attestation(project, "WAVESHARE_AMOLED_175"),
+                        first,
+                    )
+                changed = (
+                    project
+                    / "platformio-core/packages/framework-arduinoespressif32/cores/esp32/core.cpp"
+                )
+                changed.write_text("changed content\n", encoding="utf-8")
+                with patch(
+                    "generated_sdkconfig._tree_sha256",
+                    side_effect=RuntimeError("full attestation required"),
+                ):
+                    with self.assertRaisesRegex(
+                        RuntimeError, "full attestation required"
+                    ):
+                        _core_attestation(project, "WAVESHARE_AMOLED_175")
+
+    def test_dirty_cold_build_skips_core_attestation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            defaults = project / "sdkconfig.defaults"
+            (project / "platformio.ini").write_text(
+                "[env:WAVESHARE_AMOLED_175]\nplatform = test\n",
+                encoding="utf-8",
+            )
+            defaults.write_text(GENERATED_CONFIG, encoding="utf-8")
+            with (
+                self.fake_core(project),
+                patch(
+                    "generated_sdkconfig.current_source_identity",
+                    return_value="dirty-diagnostic",
+                ),
+                patch(
+                    "generated_sdkconfig._core_attestation",
+                    side_effect=AssertionError(
+                        "a dirty cold build must not attest the core"
+                    ),
+                ),
+            ):
+                self.assertIsNone(
+                    record_generated_sdkconfig_defaults(
+                        project, "WAVESHARE_AMOLED_175"
+                    )
+                )
+            self.assertFalse(
+                (project / ".pio/open-bike-build/core-cache").exists()
+            )
 
     def test_dirty_build_consumes_but_cannot_publish_a_core_entry(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kycycle Relay</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Kycycle Relay home">
+      <span class="brand-mark" aria-hidden="true">K</span>
+      <span class="brand-copy">
+        <strong>Kycycle</strong>
+        <span>Relay</span>
+      </span>
+    </a>
+
+    <div class="topbar-actions">
+      <span id="connection" class="connection" data-state="connecting">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="connection-label">Connecting</span>
+      </span>
+      <span id="mode-badge" class="badge muted">Mock uploaders</span>
+      <button id="strava-button" class="button button-secondary" type="button" hidden>Connect Strava</button>
+      <button id="sync-button" class="button button-secondary" type="button">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 7.2A6.7 6.7 0 0 0 4.1 6M3.8 3.7v2.9h2.9M3.8 12.8A6.7 6.7 0 0 0 15.9 14m.3 2.3v-2.9h-2.9"/></svg>
+        Sync now
+      </button>
+      <details class="token-menu">
+        <summary class="button button-ghost">Access token</summary>
+        <form id="token-form" class="token-form">
+          <label for="token-input">Relay token</label>
+          <input id="token-input" type="password" autocomplete="off" placeholder="Paste token">
+          <div class="token-actions">
+            <button class="button button-secondary" type="submit">Save</button>
+            <button id="token-clear" class="button button-ghost" type="button">Clear</button>
+          </div>
+          <p class="hint">Kept in this browser only.</p>
+        </form>
+      </details>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Ride uploads</h1>
+        <p class="lede">Ingest exported FIT and TCX rides, inspect provider status, and retry failed uploads.</p>
+      </div>
+      <div id="summary" class="summary" aria-live="polite" aria-label="Relay summary"></div>
+    </section>
+
+    <div id="auth-banner" class="banner" role="alert" hidden>
+      <div>
+        <strong>Access token required</strong>
+        <p class="banner-copy">Enter the token configured for this relay to view rides and upload files.</p>
+      </div>
+      <form id="banner-token-form" class="banner-form">
+        <label class="sr-only" for="banner-token-input">Relay token</label>
+        <input id="banner-token-input" type="password" autocomplete="off" placeholder="Relay token">
+        <button class="button button-primary" type="submit">Connect</button>
+      </form>
+    </div>
+
+    <div class="layout">
+      <div class="primary-column">
+        <section class="panel upload-panel" aria-labelledby="upload-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="upload-title">Add ride files</h2>
+              <p class="panel-subtitle">Drop FIT or TCX exports here, or choose files from your computer.</p>
+            </div>
+            <span id="upload-count" class="muted">No files selected</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="drop-help">
+            <input id="file-input" type="file" accept=".fit,.tcx" multiple hidden>
+            <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <div class="drop-copy">
+              <strong>Choose ride files</strong>
+              <span> or drag and drop them here</span>
+            </div>
+            <p id="drop-help" class="drop-help">FIT or TCX · up to 20 MB each</p>
+          </div>
+
+          <div id="selected-files" class="selected-files" hidden></div>
+
+          <div class="upload-actions">
+            <button id="upload-button" class="button button-primary" type="button" disabled>Upload files</button>
+            <button id="clear-files" class="button button-ghost" type="button" disabled>Clear</button>
+          </div>
+          <div id="upload-feedback" class="feedback" aria-live="polite"></div>
+        </section>
+
+        <section class="panel rides-panel" aria-labelledby="rides-title">
+          <div class="panel-head rides-head">
+            <div>
+              <h2 id="rides-title">Ride queue</h2>
+              <p id="rides-subtitle" class="panel-subtitle">Waiting for relay data.</p>
+            </div>
+            <div class="filters" role="group" aria-label="Filter rides">
+              <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+              <button class="filter" type="button" data-filter="pending" aria-pressed="false">In progress</button>
+              <button class="filter" type="button" data-filter="uploaded" aria-pressed="false">Uploaded</button>
+              <button class="filter" type="button" data-filter="failed" aria-pressed="false">Failed</button>
+            </div>
+          </div>
+          <div id="rides-container" class="rides-container" aria-live="polite">
+            <div class="loading-state" role="status">
+              <span class="skeleton skeleton-wide"></span>
+              <span class="skeleton"></span>
+              <span class="skeleton skeleton-short"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside id="detail" class="panel detail-panel" aria-labelledby="detail-title">
+       <div class="empty-detail">
+         <h2 id="detail-title">Inspect a ride</h2>
+         <p>Select a ride from the queue to see its provider states, metadata, and retry options.</p>
+       </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

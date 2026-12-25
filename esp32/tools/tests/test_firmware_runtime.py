@@ -324,6 +324,27 @@ class FirmwareRuntimeTests(unittest.TestCase):
                 with self.assertRaises(FirmwareRuntimeError):
                     extract_verified_bundle(bundle, destination)
 
+    def test_runtime_verification_cache_reuses_unchanged_tree(self) -> None:
+        bundle, size, digest = self.make_bundle()
+        lock = load_lock(self.make_lock(bundle, size, digest))
+        target = select_target(lock, "macos-arm64-cp313")
+        cache = self.root / "cache"
+        base = cache / "locks" / lock.lock_set_id / target.target_id
+        base.mkdir(parents=True)
+        (base / f"{digest}.tar.gz").write_bytes(bundle.read_bytes())
+        accepted = ensure_shared_runtime(lock, target, cache_root=cache)
+        first = _verify_runtime_tree(accepted, target, require_read_only=True)
+        with mock.patch(
+            "firmware_runtime._file_sha256",
+            side_effect=AssertionError(
+                "unchanged runtime must reuse persisted verification"
+            ),
+        ):
+            self.assertEqual(
+                _verify_runtime_tree(accepted, target, require_read_only=True),
+                first,
+            )
+
     def test_shared_runtime_is_inventory_verified_and_mutation_fails(self) -> None:
         bundle, size, digest = self.make_bundle()
         lock = load_lock(self.make_lock(bundle, size, digest))

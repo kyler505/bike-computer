@@ -52,6 +52,7 @@ STACK_PROTECTED_LIBRARIES = frozenset({
 # keep the protector there. On every other board nothing reaches either, and
 # they are built without it like the rest.
 GNSS_RECEIVER_TARGETS = frozenset({"WAVESHARE_AMOLED_175_GNSS"})
+KYCYCLE_SIMULATOR_ENVIRONMENT = "WAVESHARE_AMOLED_175_KYCYCLE"
 GNSS_PARSER_LIBRARIES = frozenset({"NeoGPS", "position_source"})
 
 # Protected libraries built with -fstack-protector-strong instead of the
@@ -71,10 +72,12 @@ GUARDED_PARSER_OBJECTS = {
 
 
 def is_gnss_receiver_environment(environment) -> bool:
-    """True for a profile of a board with a fitted GNSS receiver."""
-    return isinstance(environment, str) and any(
-        environment == target or environment.startswith(target + "_")
-        for target in GNSS_RECEIVER_TARGETS
+    """True when a physical or virtual GNSS stream reaches the parser."""
+    return isinstance(environment, str) and (
+        environment == KYCYCLE_SIMULATOR_ENVIRONMENT or any(
+            environment == target or environment.startswith(target + "_")
+            for target in GNSS_RECEIVER_TARGETS
+        )
     )
 
 

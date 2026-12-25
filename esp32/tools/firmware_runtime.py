@@ -20,6 +20,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Callable, Mapping, Sequence
 
+from firmware_cache_stats import (
+    load_cache_json,
+    tree_stat_fingerprint,
+    write_cache_json,
+)
+
 
 LOCK_SCHEMA = 1
 INVENTORY_SCHEMA = 1
@@ -819,6 +825,70 @@ def _runtime_paths(root: Path) -> RuntimePaths:
     )
 
 
+_RUNTIME_VERIFY_CACHE_SCHEMA = 1
+
+
+def _runtime_provenance_from_json(
+    value: object,
+) -> RuntimeProvenance | None:
+    if not isinstance(value, dict):
+        return None
+    required = {
+        "lockSetId",
+        "manifestSha256",
+        "target",
+        "bundleSha256",
+        "pythonVersion",
+        "pythonExecutableSha256",
+        "runtimeTreeSha256",
+        "pioSha256",
+        "uvSha256",
+        "platformioVersion",
+        "topLevelDistributionSha256",
+        "pioarduinoRootDistributionSha256",
+        "espIdfDistributionSha256",
+        "uvDistributionSha256",
+        "esptoolDistributionSha256",
+        "platformArchiveSha256",
+        "platformPackagesSha256",
+    }
+    if set(value) != required or not all(
+        isinstance(value[key], str) for key in required
+    ):
+        return None
+    for key in required - {"lockSetId", "target", "pythonVersion", "platformioVersion"}:
+        if value[key] and SHA256_PATTERN.fullmatch(value[key]) is None:
+            return None
+    return RuntimeProvenance(
+        value["lockSetId"],
+        value["manifestSha256"],
+        value["target"],
+        value["bundleSha256"],
+        value["pythonVersion"],
+        value["pythonExecutableSha256"],
+        value["runtimeTreeSha256"],
+        value["pioSha256"],
+        value["uvSha256"],
+        value["platformioVersion"],
+        value["topLevelDistributionSha256"],
+        value["pioarduinoRootDistributionSha256"],
+        value["espIdfDistributionSha256"],
+        value["uvDistributionSha256"],
+        value["esptoolDistributionSha256"],
+        value["platformArchiveSha256"],
+        value["platformPackagesSha256"],
+    )
+
+
+def _runtime_verify_cache_path(root: Path, target: RuntimeTarget) -> Path | None:
+    if target.bundle is None:
+        return None
+    return (
+        root.parent
+        / f".{root.name}.{target.target_id}.{target.bundle.sha256}.verify-cache.json"
+    )
+
+
 def _verify_runtime_tree(
     root: Path, target: RuntimeTarget, *, require_read_only: bool = False
 ) -> RuntimeProvenance:
@@ -826,6 +896,27 @@ def _verify_runtime_tree(
     if root.is_symlink() or not root.is_dir() or inventory_path.is_symlink() or not inventory_path.is_file():
         raise FirmwareRuntimeError("accepted runtime tree is missing or unsafe")
     _require_current_owner(root, "accepted runtime root")
+    cache_path = _runtime_verify_cache_path(root, target)
+    fingerprint: str | None = None
+    if cache_path is not None:
+        try:
+            fingerprint = tree_stat_fingerprint((("runtime", root),))
+        except OSError:
+            fingerprint = None
+        if fingerprint is not None:
+            cached = load_cache_json(cache_path)
+            if (
+                cached is not None
+                and cached.get("schema") == _RUNTIME_VERIFY_CACHE_SCHEMA
+                and cached.get("fingerprint") == fingerprint
+                and cached.get("target") == target.target_id
+                and cached.get("bundleSha256") == target.bundle.sha256
+            ):
+                cached_provenance = _runtime_provenance_from_json(
+                    cached.get("provenance")
+                )
+                if cached_provenance is not None:
+                    return cached_provenance
     try:
         value = json.loads(inventory_path.read_bytes(), object_pairs_hook=_duplicate_key_rejector)
     except (OSError, json.JSONDecodeError) as error:
@@ -929,7 +1020,7 @@ def _verify_runtime_tree(
         if path.stat().st_size != wheel.size or _file_sha256(path) != wheel.sha256:
             raise FirmwareRuntimeError(f"locked runtime wheel changed: {name}")
     sets = target.contents.distribution_sets
-    return RuntimeProvenance(
+    provenance = RuntimeProvenance(
         "", "", target.target_id, target.bundle.sha256, target.python_version,
         _file_sha256(paths.python), digest.hexdigest(), _file_sha256(paths.pio),
         _file_sha256(paths.uv), target.contents.platformio_version,
@@ -938,6 +1029,18 @@ def _verify_runtime_tree(
         sets["esptool"].sha256, target.contents.platform_archive_sha256,
         target.contents.platform_packages_sha256,
     )
+    if cache_path is not None and fingerprint is not None:
+        write_cache_json(
+            cache_path,
+            {
+                "schema": _RUNTIME_VERIFY_CACHE_SCHEMA,
+                "fingerprint": fingerprint,
+                "target": target.target_id,
+                "bundleSha256": target.bundle.sha256,
+                "provenance": provenance.as_json(),
+            },
+        )
+    return provenance
 
 
 def _mark_tree_read_only(root: Path) -> None:

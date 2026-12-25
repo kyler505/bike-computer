@@ -88,10 +88,9 @@ NON_GLYPH_SYMBOLS = frozenset({"BULLET", "DUMMY"})
 # buttons or background images (grep LV_SYMBOL_ in lib/ and src/).
 GUI_SYMBOLS = (
     "BATTERY_EMPTY", "BATTERY_1", "BATTERY_2", "BATTERY_3", "BATTERY_FULL",
-    "CHARGE",                       # notifyBar, waitingScr battery line
-    "GPS", "WIFI", "SD_CARD",       # notifyBar, preConnectionIcons
-    "PLAY", "PAUSE", "SHUFFLE",     # worldRadioScr controls
-    "OK",                           # preConnectionIcons
+    "CHARGE", "EDIT", "FILE", "GPS", "HOME", "LEFT", "LIST", "MINUS",
+    "PAUSE", "PLAY", "PLUS", "RIGHT", "SAVE", "SD_CARD", "SETTINGS",
+    "SHUFFLE", "OK", "WIFI",
 )
 # Symbols LVGL 9.2 widgets draw on their own (keyboard keys, the dropdown
 # arrow, the message-box close button, the default theme's checkbox mark).
@@ -110,8 +109,8 @@ SMALL_FONT_SYMBOLS = tuple(sorted(set(GUI_SYMBOLS) | set(WIDGET_SYMBOLS),
 # the sources and documents the exclusions.
 LARGE_FONT_SYMBOLS = {
     32: ("PLAY", "PAUSE", "SHUFFLE"),  # worldRadioScr bottom controls
-    38: ("WIFI",),                     # preConnectionIcons "waiting for iPhone"
-    48: ("OK",),                       # preConnectionIcons check mark
+    38: ("FILE", "SD_CARD", "WIFI"),   # Kycycle empty states and pairing
+    48: ("GPS", "HOME", "LEFT", "OK", "PAUSE", "PLAY"),
 }
 
 

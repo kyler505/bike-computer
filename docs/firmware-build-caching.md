@@ -61,7 +61,10 @@ worktrees and CI runners miss and build cold; `pack` on `main` still fails when
 the transport is missing, so a skipped copy never looks published.
 
 Compiler objects stay private to the worktree and profile. Their namespace
-uses the exact core input key rather than the entire application Git identity.
+uses the exact core request key rather than the entire application Git identity.
+The request key is available before pioarduino generates sdkconfig sidecars, so
+the cold bootstrap pass and later core-cache-hit builds share one object
+namespace; the core input key still binds every published core archive.
 SCons still fingerprints source files, included headers, and effective compiler
 commands. Git SHA and commit timestamp are included only in
 `firmware_metadata.cpp`, through a generated header with an explicit dependency.
@@ -84,8 +87,50 @@ ESP-IDF's optional application and bootloader compile-date descriptors are
 disabled in the custom SDK configuration; the project's firmware metadata
 continues to report the exact source commit and timestamp.
 
-Final ELF linking is excluded from artifact caching, so each build produces
-its own linker map. Firmware/build manifests and upload plans remain private
+A successful build records a private incremental state under
+`.pio/open-bike-build/incremental/<environment>/state.json`. It binds the core
+request/input keys, runtime provenance, generated PlatformIO configuration, and
+a metadata fingerprint of the profile's packages, platform, tools, penv,
+libdeps, managed components, and current private core entry. When those still
+match and the prior build artifacts are present, the next build keeps the
+profile store and `.pio/build/<environment>` directory and runs PlatformIO
+incrementally instead of deleting both and rebuilding the custom core. A dirty
+worktree edit that only touches application sources therefore compiles only the
+affected objects and links the firmware. An unchanged dirty rebuild also records
+a metadata fingerprint of the project source tree and skips the PlatformIO
+invocation entirely after revalidating the existing artifacts and library-object
+policy checks. Clean builds still remove the final ELF/bin/map before the
+incremental pass so every clean build keeps its fresh linker map. Missing
+artifacts, changed core inputs, changed generated configs, or any store
+metadata change fall back to the full validated build path.
+
+A dirty source edit also bypasses PlatformIO once its commands are captured.
+The first PlatformIO build after a cache miss records the exact compile
+commands, linker command, and ELF-to-binary command under
+`.pio/open-bike-build/build-commands/<environment>/`, and one `compiledb` pass
+consolidates them into `.pio/open-bike-build/fast-build/<environment>/`. Each
+fast-build entry records its compiler command and the project-local
+dependencies from the object's `.d` file. Later edits compare project-file
+metadata against the recorded build, select only the objects whose source or
+included headers changed, compile them in parallel, and run the captured link
+and `elf2image` commands directly. The same library-object policy checks, source
+identity check, and artifact validation run after the fast link. Added or
+removed project files, edits to files with no mapped dependency (including the
+NeoGPS configuration headers copied by prebuild), missing artifacts, stale
+bindings, or any core/store change fall back to the validated PlatformIO path
+and refresh the capture.
+
+The runtime tree verifier, core attestation, and private core-archive inventory
+keep persistent metadata-keyed result caches under the project's
+`.pio/open-bike-build` state and beside accepted runtime trees. A cache hit
+reuses a previously content-verified result only while every file's path,
+type, mode, owner, size, inode, link count, timestamps, and symlink target stay
+identical. Any normal write, chmod, replacement, or tree edit changes the
+fingerprint and re-runs the full content verification; uploads continue to
+verify the exact artifacts and core state independently.
+
+Final ELF linking is excluded from artifact caching, so each build produces its
+own linker map. Firmware/build manifests and upload plans remain private
 and bound to the exact clean source commit. No shared firmware image or upload
 plan authorizes a device write.
 

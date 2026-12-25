@@ -29,6 +29,8 @@ from build_firmware import (
     _custom_core_project_text,
     _consume_link_timing,
     _record_build_phase_timings,
+    _load_incremental_state,
+    _remove_environment_build,
     _deterministic_build_environment,
     _require_dynamic_tls_link,
     _verified_platformio_project_config,
@@ -50,7 +52,7 @@ from generated_sdkconfig import (
     GeneratedSdkconfigError,
     PRODUCTION_APPLICATION_RESERVE_BYTES,
     PRODUCTION_LAYOUT_SUFFIXES,
-    SIMULATOR_ENVIRONMENT,
+    SIMULATOR_ENVIRONMENTS,
     _execution_tree_sha256,
     WAVESHARE_PLATFORM_ARCHIVE_SHA256,
     WAVESHARE_PLATFORM_PACKAGES,
@@ -58,7 +60,7 @@ from generated_sdkconfig import (
     record_generated_sdkconfig_defaults,
     recognized_generated_sdkconfigs,
 )
-from record_flash_plan import record_flash_plan
+from record_flash_plan import _write_build_commands, record_flash_plan
 from firmware_compile_cache import STACK_PROTECTED_LIBRARIES
 if __package__:
     from .elf_fixtures import write_elf_object
@@ -286,6 +288,8 @@ class FirmwareBuildTests(unittest.TestCase):
             "tools/firmware_runtime.py",
             "tools/firmware_compile_cache.py",
             "tools/shared_firmware_cache.py",
+            "tools/firmware_cache_stats.py",
+            "tools/firmware_fast_build.py",
         ):
             path = self.project_dir / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -606,6 +610,7 @@ class FirmwareBuildTests(unittest.TestCase):
                 "tools/build_firmware.py", "tools/generated_sdkconfig.py",
                 "tools/pioarduino_custom_core.py", "tools/firmware_runtime.py",
                 "tools/firmware_compile_cache.py", "tools/shared_firmware_cache.py",
+                "tools/firmware_cache_stats.py", "tools/firmware_fast_build.py",
             ],
             cwd=self.project_dir,
             check=True,
@@ -708,6 +713,62 @@ class FirmwareBuildTests(unittest.TestCase):
         self.assertEqual(
             plan["command"][-1], str((build_dir / "firmware.bin").resolve())
         )
+
+    def test_capture_build_commands_flattens_scons_node_list(self):
+        source_node = object()
+        captured_sources = []
+        project_dir = self.project_dir
+
+        class FakeNodeList:
+            def __init__(self, nodes):
+                self.nodes = nodes
+
+            def __iter__(self):
+                return iter(self.nodes)
+
+        class FakeBoardConfig:
+            def get(self, key, default=None):
+                return {"build.mcu": "esp32s3", "upload.flash_size": "16MB"}.get(
+                    key, default
+                )
+
+        class FakeEnvironment:
+            def get(self, key, default=None):
+                return {
+                    "PIOMAINPROG": "firmware.elf",
+                    "PIOBUILDFILES": FakeNodeList(
+                        [FakeNodeList([source_node])]
+                    ),
+                }.get(key, default)
+
+            def subst(self, expression):
+                return {
+                    "$PROJECT_DIR": str(project_dir),
+                    "$BUILD_DIR/${PROGNAME}.bin": str(project_dir / "firmware.bin"),
+                    "$BUILD_DIR/${PROGNAME}.elf": str(project_dir / "firmware.elf"),
+                }.get(expression, expression)
+
+            def subst_list(self, expression, target=None, source=None):
+                captured_sources.append(source)
+                return [["xtensa-g++", "-o", str(target)]]
+
+            def BoardConfig(self):
+                return FakeBoardConfig()
+
+        with patch.dict(os.environ, {"OPEN_BIKE_CAPTURE_BUILD_COMMANDS": "1"}):
+            _write_build_commands(
+                FakeEnvironment(), "WAVESHARE_AMOLED_175", FakeEnvironment(),
+                "/tools/esptool"
+            )
+
+        self.assertEqual(captured_sources, [[source_node]])
+        commands = json.loads(
+            (
+                project_dir
+                / ".pio/open-bike-build/build-commands/WAVESHARE_AMOLED_175/commands.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(commands["linkCommand"][0], "xtensa-g++")
 
     def test_rebuilds_after_successful_custom_core_dummy_bootstrap(self):
         return_codes = iter((0, 0))
@@ -1233,6 +1294,103 @@ build_src_filter =
             runner=second_runner,
         )
         self.assertTrue(second.is_file())
+
+    def test_incremental_rebuild_reuses_state_and_skips_cleanup(self):
+        (self.project_dir / "notes.txt").write_text(
+            "local diagnostic note\n", encoding="utf-8"
+        )
+        runner_calls = 0
+
+        def runner(command, cwd):
+            nonlocal runner_calls
+            runner_calls += 1
+            self.write_firmware()
+            return subprocess.CompletedProcess(command, 0)
+
+        build_firmware(self.project_dir, self.environment, runner=runner)
+        self.assertEqual(runner_calls, 1)
+        state = _load_incremental_state(self.project_dir, self.environment)
+        self.assertIsNotNone(state)
+        self.assertEqual(state.get("environment"), self.environment)
+        self.assertIsInstance(state.get("sourceFingerprint"), str)
+
+        with (
+            patch(
+                "build_firmware.prepare_generated_sdkconfigs",
+                side_effect=AssertionError(
+                    "incremental rebuild must not reprepare the core"
+                ),
+            ),
+            patch(
+                "build_firmware._remove_environment_build",
+                side_effect=AssertionError(
+                    "incremental rebuild must keep the build directory"
+                ),
+            ),
+        ):
+            build_firmware(
+                self.project_dir, self.environment, runner=runner
+            )
+        self.assertEqual(runner_calls, 1)
+
+        (self.project_dir / "notes.txt").write_text(
+            "changed local diagnostic note\n", encoding="utf-8"
+        )
+        with (
+            patch(
+                "build_firmware.prepare_generated_sdkconfigs",
+                side_effect=AssertionError(
+                    "changed source must stay incremental"
+                ),
+            ),
+            patch(
+                "build_firmware._remove_environment_build",
+                side_effect=AssertionError(
+                    "changed source must keep the build directory"
+                ),
+            ),
+        ):
+            build_firmware(
+                self.project_dir, self.environment, runner=runner
+            )
+        self.assertEqual(runner_calls, 2)
+
+    def test_missing_artifact_falls_back_to_full_build(self):
+        (self.project_dir / "notes.txt").write_text(
+            "local diagnostic note\n", encoding="utf-8"
+        )
+
+        def first_runner(command, cwd):
+            self.write_firmware()
+            return subprocess.CompletedProcess(command, 0)
+
+        build_firmware(
+            self.project_dir, self.environment, runner=first_runner
+        )
+        removed = (
+            self.project_dir
+            / ".pio/build"
+            / self.environment
+            / "firmware.bin"
+        )
+        removed.unlink()
+        calls = 0
+
+        def second_runner(command, cwd):
+            nonlocal calls
+            calls += 1
+            self.write_firmware()
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch(
+            "build_firmware._remove_environment_build",
+            wraps=_remove_environment_build,
+        ) as remove:
+            build_firmware(
+                self.project_dir, self.environment, runner=second_runner
+            )
+        self.assertEqual(remove.call_count, 1)
+        self.assertEqual(calls, 1)
 
     def test_repeated_build_preserves_validated_custom_core_cache(self):
         defaults = self.project_dir / "sdkconfig.defaults"
@@ -2582,17 +2740,19 @@ build_src_filter =
             build_firmware(self.project_dir, self.environment, runner=runner)
 
     def test_simulator_profile_is_attested_but_cannot_upload(self):
-        output = StringIO()
-        with redirect_stdout(output):
-            _print_provenance(
-                "FIRMWARE_BUILD_PROVENANCE",
-                SIMULATOR_ENVIRONMENT,
-                "a" * 40,
-                {"uploadEligible": False},
-            )
-        self.assertIn("uploadEligible=0", output.getvalue())
-        with self.assertRaisesRegex(BuildError, "simulator profile is build-only"):
-            upload_firmware(self.project_dir, SIMULATOR_ENVIRONMENT, "/dev/test")
+        for environment in sorted(SIMULATOR_ENVIRONMENTS):
+            with self.subTest(environment=environment):
+                output = StringIO()
+                with redirect_stdout(output):
+                    _print_provenance(
+                        "FIRMWARE_BUILD_PROVENANCE",
+                        environment,
+                        "a" * 40,
+                        {"uploadEligible": False},
+                    )
+                self.assertIn("uploadEligible=0", output.getvalue())
+                with self.assertRaisesRegex(BuildError, "simulator profile is build-only"):
+                    upload_firmware(self.project_dir, environment, "/dev/test")
 
     def test_provenance_emits_canonical_core_attestation_digest(self):
         output = StringIO()

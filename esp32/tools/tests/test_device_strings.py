@@ -27,6 +27,8 @@ ENGLISH_FIXTURE = ESP32_ROOT / "tools" / "tests" / "fixtures" / "device-strings-
 REMOVED_SINCE_FIXTURE = {
     "NavigationInstructionOnto": "the phone sends the action and the street as two parts "
                                  "(plan step 2); the device inserts no word between them",
+    "RideAverageSpeedUnit": "the standalone ride layout now places its selected unit "
+                            "next to the number; this legacy caption has no caller",
 }
 
 SCANNED = ("lib", "src", "include")
@@ -66,6 +68,9 @@ ALLOWED_WORDS = {
     "UTC": "time zone label", "AM": "12-hour clock", "PM": "12-hour clock",
     "DGPS": "GPS fix code", "PPS": "GPS fix code", "RTK": "GPS fix code",
     "TIME": "GPS fix code", "EST": "GPS fix code (estimated)",
+    "mph": "imperial speed unit", "mi": "imperial distance unit",
+    "ft": "imperial distance unit", "GB": "storage capacity unit",
+    "min": "minute unit",
 }
 # Literals in display files that are not drawn text: (file, pattern) -> reason.
 ALLOWED_LITERALS = {
@@ -78,6 +83,11 @@ ALLOWED_LITERALS = {
         "disposition names for FIRMWARE_DIAGNOSTICS logs",
     ("lib/ble_navigation/ble_navigation.cpp", r"DLST|DNST"):
         "BLE payload tags",
+    ("lib/gui/src/kycyclePages.cpp",
+     r"/sdcard(?:/kycycle(?:-simulated|/routes)?)?"):
+        "filesystem paths, never drawn",
+    ("lib/gui/src/kycyclePages.cpp", r"\.gpx"):
+        "route filename extension, never drawn",
 }
 
 
@@ -320,10 +330,33 @@ class DeviceStringTableTests(unittest.TestCase):
                         "RideStatusDataStale": "DATA STALE"})
         # Entries the move added; each is pinned to the output it replaces.
         added = sorted(set(self.entries) - set(fixture))
-        self.assertEqual(added, ["MapMemoryLow", "NearbyAbsentCategories", "RideZoneStripLabel",
-                                 "RideZoneStripLabelShort"])
+        self.assertEqual(added, [
+            "KycycleAddGpxRoutes", "KycycleArrived", "KycycleAutoPausedNoGps",
+            "KycycleAverageMaximum", "KycycleAverageOnly", "KycycleBack",
+            "KycycleBrightness", "KycycleBrightnessSaveFailed",
+            "KycycleCompletedRides", "KycycleControlsTitle",
+            "KycycleCouldNotLoadGpx", "KycycleElevationNotRecorded",
+            "KycycleElevationTitle", "KycycleExport", "KycycleExportFailed",
+            "KycycleExported", "KycycleHeadingUp", "KycycleHistoryTitle",
+            "KycycleHistoryUnavailable", "KycycleHomeTitle",
+            "KycycleInsertMicroSd", "KycycleLiveRideTitle", "KycycleMapTitle",
+            "KycycleMapZoomFar", "KycycleMapZoomMedium", "KycycleMapZoomNear",
+            "KycycleNoRouteTrace", "KycycleNoSavedRides", "KycycleNorthUp",
+            "KycycleNotRecorded", "KycycleOffCourse", "KycyclePausedNoGps",
+            "KycyclePreflightTitle", "KycycleRideDataTitle",
+            "KycycleRideDetailTitle", "KycycleRideNumber",
+            "KycycleRideRecovered", "KycycleRideSavedTitle",
+            "KycycleRideUnavailable", "KycycleRoutesTitle",
+            "KycycleSaveFailed", "KycycleSaveRetry", "KycycleSaved",
+            "KycycleSettingsTitle", "KycycleWritableSdRequired",
+            "MapMemoryLow", "NearbyAbsentCategories", "RideZoneStripLabel",
+            "RideZoneStripLabelShort"])
         self.assertEqual(generator.printf(self.entries["RideZoneStripLabel"]["en"], [3]), "ZONE 3")
         self.assertEqual(generator.printf(self.entries["RideZoneStripLabelShort"]["en"], [3]), "Z3")
+        self.assertEqual(generator.printf(self.entries["KycycleRideNumber"]["en"], [42]),
+                         "Ride 42")
+        self.assertEqual(generator.printf(self.entries["KycycleRideRecovered"]["en"], [42]),
+                         "Ride 42 recovered")
         self.assertEqual(
             generator.printf(self.entries["NearbyAbsentCategories"]["en"], ["shops, toilets", 10.0]),
             "No shops, toilets within 10 km")

@@ -138,12 +138,12 @@ public:
       return;
     }
     if (phase_ == Phase::Recording && s.capturedAtMs - candidateAt_ >= kPauseMs) {
-      activeMs_ += now - segmentAt_;
+      activeMs_ += s.capturedAtMs - segmentAt_;
       phase_ = Phase::AutoPaused;
       clearEvidence();
     } else if (phase_ == Phase::AutoPaused &&
                s.capturedAtMs - candidateAt_ >= kResumeMs) {
-      start(now);
+      start(s.capturedAtMs);
     }
   }
 

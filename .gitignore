@@ -70,3 +70,7 @@ artifacts/diagnostics/
 .claude/settings.local.json
 /.claude/worktrees/
 CLAUDE.local.md
+
+# Kycycle upload relay local state
+/relay/data/
+/relay/.env

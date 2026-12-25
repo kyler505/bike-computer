@@ -45,6 +45,26 @@ LARGE_FONT_EXCLUSIONS = {
                              "BATTERY_3", "BATTERY_FULL", "CHARGE"},
     ("waitingScr.cpp", 48): {"BATTERY_EMPTY", "BATTERY_1", "BATTERY_2",
                              "BATTERY_3", "BATTERY_FULL", "CHARGE"},
+    # Kycycle uses its icons at 16, 20, 24, 38 and 48 px. Its 32 px font
+    # is only for numeric values; the 38 px font is for file/card icons and
+    # the 48 px font is for primary actions.
+    ("kycyclePages.cpp", 32): {
+        "BATTERY_EMPTY", "BATTERY_1", "BATTERY_2", "BATTERY_3",
+        "BATTERY_FULL", "CHARGE", "EDIT", "FILE", "GPS", "HOME",
+        "LEFT", "LIST", "MINUS", "OK", "PAUSE", "PLAY", "PLUS",
+        "RIGHT", "SAVE", "SD_CARD", "SETTINGS",
+    },
+    ("kycyclePages.cpp", 38): {
+        "BATTERY_EMPTY", "BATTERY_1", "BATTERY_2", "BATTERY_3",
+        "BATTERY_FULL", "CHARGE", "EDIT", "GPS", "HOME", "LEFT",
+        "LIST", "MINUS", "OK", "PAUSE", "PLAY", "PLUS", "RIGHT",
+        "SAVE", "SETTINGS",
+    },
+    ("kycyclePages.cpp", 48): {
+        "BATTERY_EMPTY", "BATTERY_1", "BATTERY_2", "BATTERY_3",
+        "BATTERY_FULL", "CHARGE", "EDIT", "FILE", "LIST", "MINUS",
+        "PLUS", "RIGHT", "SAVE", "SD_CARD", "SETTINGS",
+    },
 }
 
 

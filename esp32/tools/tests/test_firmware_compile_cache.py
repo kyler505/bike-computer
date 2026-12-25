@@ -5,7 +5,7 @@ import unittest
 import os
 import shutil
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from build_firmware import _application_build_cache_identity
 import configparser
@@ -15,6 +15,7 @@ from device_registry import BOARD_FAMILIES
 from firmware_compile_cache import (
     GNSS_PARSER_LIBRARIES,
     GNSS_RECEIVER_TARGETS,
+    KYCYCLE_SIMULATOR_ENVIRONMENT,
     STACK_PROTECTED_LIBRARIES,
     is_gnss_receiver_environment,
     stack_protected_libraries,
@@ -29,8 +30,10 @@ from firmware_compile_cache import (
 )
 if __package__:
     from .elf_fixtures import write_elf_object
+    from . import test_generated_sdkconfig as sdkconfig_fixtures
 else:
     from elf_fixtures import write_elf_object
+    import test_generated_sdkconfig as sdkconfig_fixtures
 
 
 class FirmwareCompileCacheTests(unittest.TestCase):
@@ -98,6 +101,42 @@ class FirmwareCompileCacheTests(unittest.TestCase):
         first = _application_build_cache_identity(project, "WAVESHARE_AMOLED_175", "a" * 40, "1" * 64)
         self.assertEqual(first, _application_build_cache_identity(project, "WAVESHARE_AMOLED_175", "b" * 40, "1" * 64))
         self.assertNotEqual(first, _application_build_cache_identity(project, "WAVESHARE_AMOLED_175", "a" * 40, "2" * 64))
+
+    def test_cold_bootstrap_and_core_hit_builds_share_the_request_namespace(self):
+        fixture = sdkconfig_fixtures.GeneratedSdkconfigTests()
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory).resolve()
+            (project / "platformio.ini").write_text(
+                "[env:WAVESHARE_AMOLED_175]\nplatform = test\n",
+                encoding="utf-8",
+            )
+            with fixture.fake_core(project), patch.dict(
+                os.environ,
+                {
+                    "OPEN_BIKE_FIRMWARE_RUNTIME_PROVENANCE": (
+                        sdkconfig_fixtures.RUNTIME_PROVENANCE
+                    )
+                },
+            ):
+                cold = _application_build_cache_identity(
+                    project, "WAVESHARE_AMOLED_175", "a" * 40
+                )
+                self.assertIn(":request:", cold)
+                (project / "sdkconfig.defaults").write_text(
+                    sdkconfig_fixtures.GENERATED_CONFIG, encoding="utf-8"
+                )
+                warm = _application_build_cache_identity(
+                    project, "WAVESHARE_AMOLED_175", "b" * 40
+                )
+                self.assertEqual(cold, warm)
+                (project / "platformio.ini").write_text(
+                    "[env:WAVESHARE_AMOLED_175]\nplatform = changed\n",
+                    encoding="utf-8",
+                )
+                changed = _application_build_cache_identity(
+                    project, "WAVESHARE_AMOLED_175", "b" * 40
+                )
+                self.assertNotEqual(cold, changed)
 
     def test_gfx_library_objects_compile_without_exceptions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -229,7 +268,7 @@ class FirmwareCompileCacheTests(unittest.TestCase):
 
         self.assertEqual(set(sources), GNSS_PARSER_LIBRARIES)
         for environment in ("WAVESHARE_AMOLED_175_GNSS", "WAVESHARE_AMOLED_175_GNSS_PRODUCTION",
-                            "WAVESHARE_AMOLED_175_GNSS_REMOTE_DEBUG"):
+                            "WAVESHARE_AMOLED_175_GNSS_REMOTE_DEBUG", KYCYCLE_SIMULATOR_ENVIRONMENT):
             self.assertTrue(is_gnss_receiver_environment(environment), environment)
             self.assertEqual(stack_protected_libraries(environment), STACK_PROTECTED_LIBRARIES | GNSS_PARSER_LIBRARIES)
             for library, source in sources.items():
@@ -282,7 +321,9 @@ class FirmwareCompileCacheTests(unittest.TestCase):
             if not section.startswith("env:"):
                 continue
             environment = section[len("env:"):]
-            receiver = firmware_target(section) in GNSS_RECEIVER_TARGETS
+            build_flags = config.get(section, "build_flags", fallback="")
+            receiver = (firmware_target(section) in GNSS_RECEIVER_TARGETS or
+                        "-DKYCYCLE_SIMULATED_GPS=1" in build_flags)
             self.assertEqual(is_gnss_receiver_environment(environment), receiver, environment)
             receiver_profiles += int(receiver)
         self.assertGreater(receiver_profiles, 0)

@@ -34,6 +34,9 @@
 #include "../../gps/gps.hpp"
 #include "../../tft/tft.hpp"
 #include "../../gui/src/guiLayout.hpp"
+#ifdef KYCYCLE_STANDALONE_UI
+#include "../../gui/src/kycyclePages.hpp"
+#endif
 #include "../../gui/src/navigationContentMode.hpp"
 #include "../../power_management/power_management.hpp"
 #include "../../power_metrics/power_metrics.hpp"
@@ -553,6 +556,10 @@ static inline bool isLineVisible(uint8_t typeId, uint16_t color, uint8_t width,
 }
 
 static inline bool isRouteOverlayVisible(const MapRenderSettings &settings) {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (kycycle_pages::freeMapActive())
+    return false;
+#endif
 #if FIRMWARE_DIAGNOSTICS
   if (!isMapGuidanceScreenActive() &&
       (currentMapStyleSettings().visibilityMask & map_terrain::HEIGHT))
@@ -567,13 +574,24 @@ static bool movesMapWithRider() {
       panel_video::useFollowCamera(), panel_video::useArrowWindows());
 }
 
+static bool hasMapPosition() {
+#ifdef KYCYCLE_STANDALONE_UI
+  const auto &sample = gps.presentationSample;
+  return sample.source != RidePositionSource::None &&
+         (!sample.ageKnown || sample.fresh(millis()));
+#else
+  return true;
+#endif
+}
+
 static inline bool isCurrentPositionVisible(const MapRenderSettings &settings) {
 #if FIRMWARE_DIAGNOSTICS
   if (!isMapGuidanceScreenActive() &&
       (currentMapStyleSettings().visibilityMask & map_terrain::HEIGHT))
     return false;
 #endif
-  return (settings.navigationOverlayVisibilityMask & (1 << 9)) != 0;
+  return (settings.navigationOverlayVisibilityMask & (1 << 9)) != 0 &&
+         hasMapPosition();
 }
 
 static inline bool shouldBoostLineWidth(uint8_t typeId, uint8_t styleWidth) {
@@ -3805,12 +3823,16 @@ bool Maps::readVectorMap(
         const bool replayStreet = designReplay && street;
         if (casing && !replayStreet && !reuseFillProjection)
           continue;
-        const uint16_t displayColor =
+        uint16_t displayColor =
             board::display::monochrome
                 ? 0x0000
                 : map_line_style::displayColor(line.typeId, line.color,
                                                line.width, mapNavigationActive,
                                                pathColor);
+#ifdef KYCYCLE_STANDALONE_UI
+        if (map_line_style::isStreet(line.typeId, line.color, line.width))
+          displayColor = bicino_visual_style::rgb888ToRgb565(0x506B81);
+#endif
         uint8_t baseWidth = static_cast<uint8_t>(std::max<int32_t>(line.width, 1));
         if (replayStreet)
           baseWidth = map_profile_protocol::streetWidthForClass(baseWidth, blockStyle.streetLineWidth);
@@ -5127,6 +5149,10 @@ static bool terrainHeightEnabled([[maybe_unused]] uint32_t visibilityMask) {
 }
 
 static bool mapUsesBirdsEye(bool guidanceScreen, uint32_t visibilityMask) {
+#ifdef KYCYCLE_STANDALONE_UI
+  if (guidanceScreen && kycycle_pages::rideMapActive())
+    return false;
+#endif
   return navigation_content_mode::usesMapBirdsEye(
       guidanceScreen, mapRenderSettings.mapNavigationBirdsEyeEnabled,
       terrainHeightEnabled(visibilityMask));
@@ -10728,7 +10754,7 @@ bool Maps::positionMarkerArea(lv_area_t &area) const {
 void Maps::updatePositionOverlay() {
   const bool missingMap = publishedMapFrame && !publishedMapFound;
   mapMessage.update(positionOverlay, missingMap,
-                    missingMap && storage.getSdLoaded());
+                    missingMap && storage.getSdLoaded(), !hasMapPosition());
   updateSocialOverlay();
   const uint32_t displayStartMs = MAPIO_TIME_MS();
   // Drag/pinch preview code owns the marker transform together with the base

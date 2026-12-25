@@ -1,0 +1,39 @@
+name: kycycle-relay
+
+services:
+  relay:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kycycle-relay:local
+    restart: unless-stopped
+    ports:
+      - "${KYCYCLE_RELAY_BIND:-127.0.0.1}:${KYCYCLE_RELAY_PORT:-8787}:8787"
+    environment:
+      KYCYCLE_RELAY_STATE_DIR: /data
+      KYCYCLE_RELAY_HOST: 0.0.0.0
+      KYCYCLE_RELAY_PORT: 8787
+      KYCYCLE_RELAY_TOKEN: ${KYCYCLE_RELAY_TOKEN:?Set KYCYCLE_RELAY_TOKEN in relay/.env}
+      KYCYCLE_RELAY_PROVIDERS: ${KYCYCLE_RELAY_PROVIDERS:-strava,coros}
+      KYCYCLE_RELAY_MOCK_FAIL_FIRST: ${KYCYCLE_RELAY_MOCK_FAIL_FIRST:-}
+      KYCYCLE_RELAY_RETRY_DELAY: ${KYCYCLE_RELAY_RETRY_DELAY:-10}
+      KYCYCLE_RELAY_MAX_ATTEMPTS: ${KYCYCLE_RELAY_MAX_ATTEMPTS:-3}
+      KYCYCLE_RELAY_MAX_FILE_MB: ${KYCYCLE_RELAY_MAX_FILE_MB:-20}
+      KYCYCLE_RELAY_SYNC_INTERVAL: ${KYCYCLE_RELAY_SYNC_INTERVAL:-5}
+      KYCYCLE_RELAY_STRAVA_CLIENT_ID: ${KYCYCLE_RELAY_STRAVA_CLIENT_ID:-}
+      KYCYCLE_RELAY_STRAVA_CLIENT_SECRET: ${KYCYCLE_RELAY_STRAVA_CLIENT_SECRET:-}
+      KYCYCLE_RELAY_STRAVA_REDIRECT_URI: ${KYCYCLE_RELAY_STRAVA_REDIRECT_URI:-http://127.0.0.1:8787/oauth/strava/callback}
+      KYCYCLE_RELAY_STRAVA_SCOPE: ${KYCYCLE_RELAY_STRAVA_SCOPE:-activity:write}
+      KYCYCLE_RELAY_STRAVA_POLL_INTERVAL: ${KYCYCLE_RELAY_STRAVA_POLL_INTERVAL:-2}
+      KYCYCLE_RELAY_STRAVA_POLL_TIMEOUT: ${KYCYCLE_RELAY_STRAVA_POLL_TIMEOUT:-30}
+    volumes:
+      - relay_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  relay_data:

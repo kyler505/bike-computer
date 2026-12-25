@@ -69,6 +69,8 @@ const char *moduleName() {
   switch (board::gnss::module) {
   case board::GnssModule::quectelLc76g:
     return "lc76g";
+  case board::GnssModule::simulatedNmea:
+    return "simulated-nmea";
   case board::GnssModule::none:
     break;
   }
@@ -81,6 +83,8 @@ const char *transportName() {
     return "uart";
   case board::GnssTransport::i2c:
     return "i2c";
+  case board::GnssTransport::usb:
+    return "usb";
   case board::GnssTransport::none:
     break;
   }

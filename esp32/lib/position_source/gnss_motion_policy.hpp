@@ -41,6 +41,8 @@ struct Sample {
   float speedKmh = 0.0F;
   double latitude = 0.0;
   double longitude = 0.0;
+  bool altitudeValid = false;
+  float altitudeMeters = 0.0F;
 };
 
 // A timestamp at most this far ahead of `nowMs` was taken after `nowMs` was

@@ -176,6 +176,19 @@ inline void unavailable(char *buffer, std::size_t size) {
   }
 }
 
+inline constexpr bool usesImperialUnits() {
+#ifdef KYCYCLE_STANDALONE_UI
+  return true;
+#else
+  return false;
+#endif
+}
+
+inline uint32_t tenthsKmhToTenthsMph(uint32_t tenthsKmh) {
+  return static_cast<uint32_t>(
+      (static_cast<uint64_t>(tenthsKmh) * 621371ULL + 500000ULL) / 1000000ULL);
+}
+
 inline void formatTenths(uint32_t value, char *buffer, std::size_t size) {
   std::snprintf(buffer, size, "%lu%c%lu", static_cast<unsigned long>(value / 10),
                 i18n::decimalPoint(),
@@ -188,7 +201,10 @@ inline void formatSpeed(const ViewModel &model, char *buffer,
     unavailable(buffer, size);
     return;
   }
-  formatTenths(model.speedTenthsKmh.value, buffer, size);
+  formatTenths(usesImperialUnits()
+                   ? tenthsKmhToTenthsMph(model.speedTenthsKmh.value)
+                   : model.speedTenthsKmh.value,
+               buffer, size);
 }
 
 inline void formatAverageSpeed(const ViewModel &model, char *buffer,
@@ -197,7 +213,10 @@ inline void formatAverageSpeed(const ViewModel &model, char *buffer,
     unavailable(buffer, size);
     return;
   }
-  formatTenths(model.averageSpeedTenthsKmh.value, buffer, size);
+  formatTenths(usesImperialUnits()
+                   ? tenthsKmhToTenthsMph(model.averageSpeedTenthsKmh.value)
+                   : model.averageSpeedTenthsKmh.value,
+               buffer, size);
 }
 
 inline void formatMaximumSpeed(const ViewModel &model, char *buffer,
@@ -206,7 +225,10 @@ inline void formatMaximumSpeed(const ViewModel &model, char *buffer,
     unavailable(buffer, size);
     return;
   }
-  formatTenths(model.maximumSpeedTenthsKmh.value, buffer, size);
+  formatTenths(usesImperialUnits()
+                   ? tenthsKmhToTenthsMph(model.maximumSpeedTenthsKmh.value)
+                   : model.maximumSpeedTenthsKmh.value,
+               buffer, size);
 }
 
 template <typename T>
@@ -228,7 +250,19 @@ inline void formatDistance(
     return;
   }
   const uint32_t meters = metric.value;
-  if (meters >= 10000) {
+  if (usesImperialUnits()) {
+    const uint32_t tenthsMiles =
+        static_cast<uint32_t>((static_cast<uint64_t>(meters) * 10ULL + 804ULL) / 1609ULL);
+    if (tenthsMiles >= 100) {
+      std::snprintf(buffer, size, "%lu mi",
+                    static_cast<unsigned long>((tenthsMiles + 5U) / 10U));
+    } else {
+      std::snprintf(buffer, size, "%lu%c%lu mi",
+                    static_cast<unsigned long>(tenthsMiles / 10U),
+                    i18n::decimalPoint(),
+                    static_cast<unsigned long>(tenthsMiles % 10U));
+    }
+  } else if (meters >= 10000) {
     std::snprintf(buffer, size, "%lu km",
                   static_cast<unsigned long>(meters / 1000));
   } else if (meters >= 1000) {

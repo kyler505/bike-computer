@@ -95,7 +95,8 @@ void Gps::getGPSData(const GpsSatelliteSnapshot &satellites,
   gpsData.fixMode = fix.status;
 
   // Altitude
-  if (fix.valid.altitude)
+  gpsData.altitudeAvailable = fix.valid.altitude;
+  if (gpsData.altitudeAvailable)
     gpsData.altitude = fix.alt.whole;
 
   // Speed

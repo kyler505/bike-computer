@@ -23,6 +23,12 @@ from firmware_build_identity import (
     firmware_git_identity,
     git_commit_source_date_epoch,
 )
+from firmware_cache_stats import (
+    load_cache_json,
+    tree_stat_fingerprint,
+    write_cache_json,
+)
+from firmware_compile_cache import KYCYCLE_SIMULATOR_ENVIRONMENT
 from partition_layouts import (
     APPLICATION_RESERVE_BYTES,
     Layout,
@@ -55,7 +61,10 @@ ESP_PARTITION_TYPE_APP = 0x00
 ESP_PARTITION_SUBTYPE_FACTORY = 0x00
 ESP_PARTITION_SUBTYPE_OTA_0 = 0x10
 WAVESHARE_MCU = "esp32s3"
-SIMULATOR_ENVIRONMENT = "WAVESHARE_AMOLED_175_SIMULATOR"
+SIMULATOR_ENVIRONMENTS = frozenset({
+    "WAVESHARE_AMOLED_175_SIMULATOR",
+    KYCYCLE_SIMULATOR_ENVIRONMENT,
+})
 WAVESHARE_MEMORY_TYPE = "qio_opi"
 WAVESHARE_PLATFORM_URL = (
     "https://github.com/pioarduino/platform-espressif32/releases/download/"
@@ -190,6 +199,34 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+# Repeated attestation and validation passes within one build hash the same
+# multi-gigabyte toolchain and core trees several times. Cache content digests
+# only while the file's identity and change metadata stay identical; any
+# content, mode, replacement or modification timestamp change misses the entry.
+_FILE_DIGEST_CACHE: dict[tuple[object, ...], str] = {}
+_FILE_DIGEST_CACHE_LIMIT = 262_144
+_CORE_ARCHIVE_VALIDATION_CACHE: dict[tuple[object, ...], tuple[str, str, int]] = {}
+
+
+def _cached_file_sha256(path: Path) -> str:
+    metadata = path.stat()
+    key = (
+        str(path),
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+    digest = _FILE_DIGEST_CACHE.get(key)
+    if digest is None:
+        digest = _file_sha256(path)
+        if len(_FILE_DIGEST_CACHE) >= _FILE_DIGEST_CACHE_LIMIT:
+            _FILE_DIGEST_CACHE.clear()
+        _FILE_DIGEST_CACHE[key] = digest
+    return digest
+
+
 def _canonical_json_sha256(value: object) -> str:
     encoded = json.dumps(
         value,
@@ -201,6 +238,10 @@ def _canonical_json_sha256(value: object) -> str:
 
 def _cache_manifest_path(project_dir: Path) -> Path:
     return project_dir / ".pio" / "open-bike-build" / "builds"
+
+
+def _cache_state_path(project_dir: Path, name: str) -> Path:
+    return project_dir / ".pio" / "open-bike-build" / "cache-state" / name
 
 
 def _build_manifest_path(project_dir: Path, environment: str) -> Path:
@@ -280,6 +321,7 @@ def _core_key_material(
         "tools/firmware_runtime.py",
         "tools/firmware_compile_cache.py",
         "tools/shared_firmware_cache.py",
+        "tools/firmware_cache_stats.py",
     ):
         path = project_dir / relative
         if path.is_symlink() or not path.is_file():
@@ -392,7 +434,7 @@ def _tree_sha256(root: Path, *, allow_empty: bool = False) -> str:
         relative = path.relative_to(root).as_posix().encode("utf-8")
         digest.update(len(relative).to_bytes(4, "big"))
         digest.update(relative)
-        digest.update(bytes.fromhex(_file_sha256(path)))
+        digest.update(bytes.fromhex(_cached_file_sha256(path)))
     return digest.hexdigest()
 
 
@@ -424,7 +466,7 @@ def _execution_tree_sha256(root: Path) -> str:
             digest.update(target_text)
             if target.is_file():
                 digest.update(b"F")
-                digest.update(bytes.fromhex(_file_sha256(target)))
+                digest.update(bytes.fromhex(_cached_file_sha256(target)))
             elif target.is_dir():
                 try:
                     target.relative_to(resolved_root)
@@ -440,7 +482,7 @@ def _execution_tree_sha256(root: Path) -> str:
                 )
         elif path.is_file():
             digest.update(b"F")
-            digest.update(bytes.fromhex(_file_sha256(path)))
+            digest.update(bytes.fromhex(_cached_file_sha256(path)))
         elif path.is_dir():
             digest.update(b"D")
         else:
@@ -725,8 +767,58 @@ def _core_attestation(
         or not os.access(esp_idf_python, os.X_OK)
     ):
         return None
+    fingerprint: str | None = None
+    cache_path: Path | None = None
+    if ENVIRONMENT_PATTERN.fullmatch(environment):
+        cache_path = _cache_state_path(
+            project_dir, f"core-attestation-{environment}.json"
+        )
+        expected_paths = {
+            "coreDir": str(core_dir),
+            "packagesDir": str(package_root),
+            "platformsDir": str(platforms_root),
+            "globalLibrariesDir": str(globallib_root),
+            "coreBoardsDir": str(boards_root),
+            "environment": environment,
+            "mcu": WAVESHARE_MCU,
+            "memoryType": WAVESHARE_MEMORY_TYPE,
+            "platformArchiveSha256": WAVESHARE_PLATFORM_ARCHIVE_SHA256,
+            "platformPackagesSha256": WAVESHARE_PLATFORM_PACKAGES_SHA256,
+        }
+        try:
+            fingerprint = tree_stat_fingerprint(
+                (
+                    ("packages", package_root),
+                    ("platforms", platform_root),
+                    ("tools", tools_root),
+                    ("penv", penv_root),
+                    ("globallib", globallib_root),
+                    ("boards", boards_root),
+                )
+            )
+        except OSError:
+            fingerprint = None
+        if fingerprint is not None:
+            cached = load_cache_json(cache_path)
+            if isinstance(cached, dict) and cached.get("schema") == 1:
+                attestation = cached.get("attestation")
+                if (
+                    cached.get("environment") == environment
+                    and cached.get("fingerprint") == fingerprint
+                    and isinstance(attestation, dict)
+                    and cached.get("attestationSha256")
+                    == _canonical_json_sha256(attestation)
+                    and all(
+                        attestation.get(key) == value
+                        for key, value in expected_paths.items()
+                    )
+                ):
+                    return attestation
     try:
-        evidence = {key: _file_sha256(path) for key, path in evidence_paths.items()}
+        evidence = {
+            key: _cached_file_sha256(path)
+            for key, path in evidence_paths.items()
+        }
         evidence["frameworkSourceTreeSha256"] = _tree_sha256(framework_root)
         evidence["mcuCoreTreeSha256"] = _tree_sha256(mcu_root)
         evidence["platformTreeSha256"] = _tree_sha256(platform_root)
@@ -758,6 +850,17 @@ def _core_attestation(
             "platformPackagesSha256": WAVESHARE_PLATFORM_PACKAGES_SHA256,
         }
     )
+    if cache_path is not None and fingerprint is not None:
+        write_cache_json(
+            cache_path,
+            {
+                "schema": 1,
+                "environment": environment,
+                "fingerprint": fingerprint,
+                "attestationSha256": _canonical_json_sha256(evidence),
+                "attestation": evidence,
+            },
+        )
     return evidence
 
 
@@ -876,11 +979,165 @@ def _walk_archive_tree(root: Path) -> list[Path]:
     return paths
 
 
-def _core_archive_inventory(
+class _HashingReader:
+    """Hash every byte read by the streaming tar parser, including padding."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+        self.digest = hashlib.sha256()
+
+    def read(self, size: int = -1) -> bytes:
+        data = self._stream.read(size)
+        if data:
+            self.digest.update(data)
+        return data
+
+    def readable(self) -> bool:
+        return True
+
+
+class _HashingWriter:
+    """Track the exact archive bytes written while tarfile emits them."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+        self.digest = hashlib.sha256()
+        self.written = 0
+
+    def write(self, data) -> int:
+        self.digest.update(data)
+        self.written += len(data)
+        return self._stream.write(data)
+
+    def flush(self) -> None:
+        self._stream.flush()
+
+    def tell(self) -> int:
+        return self._stream.tell()
+
+
+class _HashingFileReader:
+    """Hash regular-file contents while tarfile copies them into the archive."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+        self.digest = hashlib.sha256()
+        self.total = 0
+
+    def read(self, size: int = -1) -> bytes:
+        data = self._stream.read(size)
+        if data:
+            self.digest.update(data)
+            self.total += len(data)
+        return data
+
+
+def _archive_member_inventory(
+    archive: tarfile.TarFile,
+    member: tarfile.TarInfo,
+    allowed_roots: tuple[str, ...],
+    names: set[str],
+    symlink_names: set[str],
+    inventory: list[dict[str, object]],
+) -> None:
+    name = member.name
+    parts = name.split("/")
+    if (
+        not name
+        or name.startswith("/")
+        or any(part in {"", ".", ".."} for part in parts)
+        or posixpath.normpath(name) != name
+        or name in names
+        or not any(
+            name == root or name.startswith(f"{root}/")
+            for root in allowed_roots
+        )
+        or member.uid != 0
+        or member.gid != 0
+        or member.uname not in {"", None}
+        or member.gname not in {"", None}
+        or member.mode & ~0o777
+    ):
+        raise GeneratedSdkconfigError(
+            f"core cache archive contains an unsafe entry: {name!r}"
+        )
+    if any(name.startswith(f"{link}/") for link in symlink_names):
+        raise GeneratedSdkconfigError(
+            "core cache archive contains an entry below a symlink: "
+            f"{name}"
+        )
+    names.add(name)
+    common = {
+        "name": name,
+        "mode": member.mode,
+    }
+    if member.isdir():
+        inventory.append({**common, "type": "directory"})
+    elif member.isfile():
+        stream = archive.extractfile(member)
+        if stream is None:
+            raise GeneratedSdkconfigError(
+                f"core cache archive file cannot be read: {name}"
+            )
+        digest = hashlib.sha256()
+        total = 0
+        for chunk in iter(lambda: stream.read(65536), b""):
+            total += len(chunk)
+            digest.update(chunk)
+        if total != member.size:
+            raise GeneratedSdkconfigError(
+                f"core cache archive file is truncated: {name}"
+            )
+        inventory.append(
+            {
+                **common,
+                "type": "file",
+                "size": total,
+                "sha256": digest.hexdigest(),
+            }
+        )
+    elif member.issym():
+        link = member.linkname
+        if link.startswith(CORE_PROJECT_SYMLINK_PREFIX):
+            project_relative = link.removeprefix(
+                CORE_PROJECT_SYMLINK_PREFIX
+            )
+            link_parts = project_relative.split("/")
+            if (
+                not project_relative
+                or any(part in {"", ".", ".."} for part in link_parts)
+                or posixpath.normpath(project_relative)
+                != project_relative
+            ):
+                raise GeneratedSdkconfigError(
+                    f"core cache archive has an unsafe project link: {name}"
+                )
+        else:
+            if not link or posixpath.isabs(link):
+                raise GeneratedSdkconfigError(
+                    f"core cache archive has an unsafe symlink: {name}"
+                )
+            resolved = posixpath.normpath(
+                posixpath.join(posixpath.dirname(name), link)
+            )
+            if resolved == ".." or resolved.startswith("../"):
+                raise GeneratedSdkconfigError(
+                    f"core cache archive symlink escapes its root: {name}"
+                )
+        symlink_names.add(name)
+        inventory.append({**common, "type": "symlink", "target": link})
+    else:
+        raise GeneratedSdkconfigError(
+            f"core cache archive contains a special entry: {name}"
+        )
+
+
+def _inspect_core_archive(
     archive_path: Path,
     project_dir: Path,
     environment: str,
-) -> tuple[str, int]:
+) -> tuple[str, str, int]:
+    """Return archive digest, inventory digest and member count in one pass."""
     if archive_path.is_symlink() or not archive_path.is_file():
         raise GeneratedSdkconfigError(
             f"core cache archive is missing or unsafe: {archive_path}"
@@ -892,106 +1149,32 @@ def _core_archive_inventory(
     names: set[str] = set()
     symlink_names: set[str] = set()
     try:
-        with tarfile.open(archive_path, mode="r:*") as archive:
-            members = archive.getmembers()
-            for member in members:
-                name = member.name
-                parts = name.split("/")
-                if (
-                    not name
-                    or name.startswith("/")
-                    or any(part in {"", ".", ".."} for part in parts)
-                    or posixpath.normpath(name) != name
-                    or name in names
-                    or not any(
-                        name == root or name.startswith(f"{root}/")
-                        for root in allowed_roots
+        with archive_path.open("rb") as stream:
+            reader = _HashingReader(stream)
+            with tarfile.open(fileobj=reader, mode="r|*") as archive:
+                for member in archive:
+                    _archive_member_inventory(
+                        archive,
+                        member,
+                        allowed_roots,
+                        names,
+                        symlink_names,
+                        inventory,
                     )
-                    or member.uid != 0
-                    or member.gid != 0
-                    or member.uname not in {"", None}
-                    or member.gname not in {"", None}
-                    or member.mode & ~0o777
-                ):
-                    raise GeneratedSdkconfigError(
-                        f"core cache archive contains an unsafe entry: {name!r}"
-                    )
-                if any(name.startswith(f"{link}/") for link in symlink_names):
-                    raise GeneratedSdkconfigError(
-                        "core cache archive contains an entry below a symlink: "
-                        f"{name}"
-                    )
-                names.add(name)
-                common = {
-                    "name": name,
-                    "mode": member.mode,
-                }
-                if member.isdir():
-                    inventory.append({**common, "type": "directory"})
-                elif member.isfile():
-                    stream = archive.extractfile(member)
-                    if stream is None:
-                        raise GeneratedSdkconfigError(
-                            f"core cache archive file cannot be read: {name}"
-                        )
-                    digest = hashlib.sha256()
-                    total = 0
-                    for chunk in iter(lambda: stream.read(65536), b""):
-                        total += len(chunk)
-                        digest.update(chunk)
-                    if total != member.size:
-                        raise GeneratedSdkconfigError(
-                            f"core cache archive file is truncated: {name}"
-                        )
-                    inventory.append(
-                        {
-                            **common,
-                            "type": "file",
-                            "size": total,
-                            "sha256": digest.hexdigest(),
-                        }
-                    )
-                elif member.issym():
-                    link = member.linkname
-                    if link.startswith(CORE_PROJECT_SYMLINK_PREFIX):
-                        project_relative = link.removeprefix(
-                            CORE_PROJECT_SYMLINK_PREFIX
-                        )
-                        link_parts = project_relative.split("/")
-                        if (
-                            not project_relative
-                            or any(part in {"", ".", ".."} for part in link_parts)
-                            or posixpath.normpath(project_relative)
-                            != project_relative
-                        ):
-                            raise GeneratedSdkconfigError(
-                                f"core cache archive has an unsafe project link: {name}"
-                            )
-                    else:
-                        if not link or posixpath.isabs(link):
-                            raise GeneratedSdkconfigError(
-                                f"core cache archive has an unsafe symlink: {name}"
-                            )
-                        resolved = posixpath.normpath(
-                            posixpath.join(posixpath.dirname(name), link)
-                        )
-                        if resolved == ".." or resolved.startswith("../"):
-                            raise GeneratedSdkconfigError(
-                                f"core cache archive symlink escapes its root: {name}"
-                            )
-                    symlink_names.add(name)
-                    inventory.append({**common, "type": "symlink", "target": link})
-                else:
-                    raise GeneratedSdkconfigError(
-                        f"core cache archive contains a special entry: {name}"
-                    )
-    except (OSError, tarfile.TarError) as error:
+            while reader.read(1024 * 1024):
+                pass
+            archive_sha256 = reader.digest.hexdigest()
+    except (OSError, tarfile.TarError, EOFError) as error:
         raise GeneratedSdkconfigError(
             f"could not inspect core cache archive: {error}"
         ) from error
     if not inventory:
         raise GeneratedSdkconfigError("core cache archive is empty")
-    return _canonical_json_sha256(inventory), len(inventory)
+    return (
+        archive_sha256,
+        _canonical_json_sha256(inventory),
+        len(inventory),
+    )
 
 
 def _archive_linkname(project_dir: Path, path: Path) -> str:
@@ -1088,50 +1271,93 @@ def _write_core_archive(
     archive_path: Path,
     project_dir: Path,
     environment: str,
-) -> tuple[str, int]:
+) -> tuple[str, str, int]:
     roots = _core_artifact_roots(project_dir, environment)
     archive_path.parent.mkdir(parents=True, exist_ok=True)
+    inventory: list[dict[str, object]] = []
     try:
-        with tarfile.open(archive_path, mode="w", format=tarfile.PAX_FORMAT) as archive:
-            for logical_root, root, required in roots:
-                if not os.path.lexists(root):
-                    if required:
-                        raise GeneratedSdkconfigError(
-                            f"required custom-core output is missing: {root}"
+        with archive_path.open("wb") as raw:
+            writer = _HashingWriter(raw)
+            with tarfile.open(
+                fileobj=writer, mode="w", format=tarfile.PAX_FORMAT
+            ) as archive:
+                for logical_root, root, required in roots:
+                    if not os.path.lexists(root):
+                        if required:
+                            raise GeneratedSdkconfigError(
+                                f"required custom-core output is missing: {root}"
+                            )
+                        continue
+                    for path in _walk_archive_tree(root):
+                        relative = path.relative_to(root).as_posix()
+                        name = (
+                            logical_root
+                            if relative == "."
+                            else f"{logical_root}/{relative}"
                         )
-                    continue
-                for path in _walk_archive_tree(root):
-                    relative = path.relative_to(root).as_posix()
-                    name = logical_root if relative == "." else f"{logical_root}/{relative}"
-                    metadata = path.lstat()
-                    info = tarfile.TarInfo(name=name)
-                    info.uid = 0
-                    info.gid = 0
-                    info.uname = ""
-                    info.gname = ""
-                    info.mtime = 0
-                    info.mode = stat.S_IMODE(metadata.st_mode)
-                    if stat.S_ISDIR(metadata.st_mode) and not path.is_symlink():
-                        info.type = tarfile.DIRTYPE
-                        archive.addfile(info)
-                    elif stat.S_ISREG(metadata.st_mode):
-                        info.type = tarfile.REGTYPE
-                        info.size = metadata.st_size
-                        with path.open("rb") as stream:
-                            archive.addfile(info, stream)
-                    elif stat.S_ISLNK(metadata.st_mode):
-                        info.type = tarfile.SYMTYPE
-                        info.linkname = _archive_linkname(project_dir, path)
-                        archive.addfile(info)
-                    else:
-                        raise GeneratedSdkconfigError(
-                            f"core artifact contains a special file: {path}"
-                        )
+                        metadata = path.lstat()
+                        info = tarfile.TarInfo(name=name)
+                        info.uid = 0
+                        info.gid = 0
+                        info.uname = ""
+                        info.gname = ""
+                        info.mtime = 0
+                        info.mode = stat.S_IMODE(metadata.st_mode)
+                        common = {
+                            "name": name,
+                            "mode": info.mode,
+                        }
+                        if stat.S_ISDIR(metadata.st_mode) and not path.is_symlink():
+                            info.type = tarfile.DIRTYPE
+                            archive.addfile(info)
+                            inventory.append(
+                                {**common, "type": "directory"}
+                            )
+                        elif stat.S_ISREG(metadata.st_mode):
+                            info.type = tarfile.REGTYPE
+                            info.size = metadata.st_size
+                            with path.open("rb") as stream:
+                                reader = _HashingFileReader(stream)
+                                archive.addfile(info, reader)
+                            if reader.total != metadata.st_size:
+                                raise GeneratedSdkconfigError(
+                                    f"core artifact changed while archiving: {path}"
+                                )
+                            inventory.append(
+                                {
+                                    **common,
+                                    "type": "file",
+                                    "size": reader.total,
+                                    "sha256": reader.digest.hexdigest(),
+                                }
+                            )
+                        elif stat.S_ISLNK(metadata.st_mode):
+                            info.type = tarfile.SYMTYPE
+                            info.linkname = _archive_linkname(project_dir, path)
+                            archive.addfile(info)
+                            inventory.append(
+                                {
+                                    **common,
+                                    "type": "symlink",
+                                    "target": info.linkname,
+                                }
+                            )
+                        else:
+                            raise GeneratedSdkconfigError(
+                                f"core artifact contains a special file: {path}"
+                            )
+            archive_sha256 = writer.digest.hexdigest()
     except (OSError, tarfile.TarError) as error:
         raise GeneratedSdkconfigError(
             f"could not create core cache archive: {error}"
         ) from error
-    return _core_archive_inventory(archive_path, project_dir, environment)
+    if not inventory:
+        raise GeneratedSdkconfigError("core cache archive is empty")
+    return (
+        archive_sha256,
+        _canonical_json_sha256(inventory),
+        len(inventory),
+    )
 
 
 def _validate_core_cache_entry(
@@ -1254,16 +1480,82 @@ def _validate_core_cache_entry(
         )
     if archive_path.is_symlink() or not archive_path.is_file():
         raise GeneratedSdkconfigError("core cache archive is missing or unsafe")
-    archive_size = archive_path.stat().st_size
+    archive_metadata = archive_path.stat()
     if (
         manifest.get("coreArchiveFilename") != CORE_ARCHIVE_FILENAME
-        or manifest.get("coreArchiveSize") != archive_size
-        or manifest.get("coreArchiveSha256") != _file_sha256(archive_path)
+        or manifest.get("coreArchiveSize") != archive_metadata.st_size
     ):
         raise GeneratedSdkconfigError("core cache archive digest does not match")
-    inventory_sha256, entry_count = _core_archive_inventory(
-        archive_path, project_dir, environment
+    validation_key = (
+        str(archive_path),
+        archive_metadata.st_dev,
+        archive_metadata.st_ino,
+        archive_metadata.st_size,
+        archive_metadata.st_mtime_ns,
+        archive_metadata.st_ctime_ns,
+        archive_metadata.st_mode,
+        archive_metadata.st_nlink,
+        environment,
+        manifest.get("coreArchiveSha256"),
+        manifest.get("coreArchiveInventorySha256"),
+        manifest.get("coreArchiveEntryCount"),
     )
+    inspected = _CORE_ARCHIVE_VALIDATION_CACHE.get(validation_key)
+    if inspected is None:
+        cache_path = _cache_state_path(
+            project_dir, "core-archive-validation.json"
+        )
+        cache_key = _canonical_json_sha256(list(validation_key))
+        cache = load_cache_json(cache_path)
+        entries: dict[str, object] | None = None
+        if isinstance(cache, dict) and cache.get("schema") == 1:
+            raw_entries = cache.get("entries")
+            if isinstance(raw_entries, dict):
+                entries = raw_entries
+        if entries is not None:
+            cached_entry = entries.get(cache_key)
+            if isinstance(cached_entry, dict):
+                cached_archive = cached_entry.get("archiveSha256")
+                cached_inventory = cached_entry.get("inventorySha256")
+                cached_count = cached_entry.get("entryCount")
+                if (
+                    isinstance(cached_archive, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", cached_archive)
+                    and isinstance(cached_inventory, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", cached_inventory)
+                    and isinstance(cached_count, int)
+                    and not isinstance(cached_count, bool)
+                    and cached_count >= 0
+                ):
+                    inspected = (
+                        cached_archive,
+                        cached_inventory,
+                        cached_count,
+                    )
+        if inspected is None:
+            inspected = _inspect_core_archive(
+                archive_path, project_dir, environment
+            )
+            updated_entries = dict(entries or {})
+            updated_entries[cache_key] = {
+                "archiveSha256": inspected[0],
+                "inventorySha256": inspected[1],
+                "entryCount": inspected[2],
+            }
+            if len(updated_entries) > 16:
+                updated_entries = dict(
+                    list(updated_entries.items())[-16:]
+                )
+            write_cache_json(
+                cache_path,
+                {"schema": 1, "entries": updated_entries},
+            )
+        if len(_CORE_ARCHIVE_VALIDATION_CACHE) >= 64:
+            _CORE_ARCHIVE_VALIDATION_CACHE.clear()
+        _CORE_ARCHIVE_VALIDATION_CACHE[validation_key] = inspected
+    archive_sha256, inventory_sha256, entry_count = inspected
+    if manifest.get("coreArchiveSha256") != archive_sha256:
+        raise GeneratedSdkconfigError("core cache archive digest does not match")
     if (
         manifest.get("coreArchiveInventorySha256") != inventory_sha256
         or manifest.get("coreArchiveEntryCount") != entry_count
@@ -1583,25 +1875,18 @@ def _publish_core_cache_entry(
         _require_core_archive_space(
             environment_root, environment, _core_archive_bytes(project_dir, environment)
         )
-        inventory_sha256, entry_count = _write_core_archive(
+        archive_sha256, inventory_sha256, entry_count = _write_core_archive(
             archive_path, project_dir, environment
         )
         published = {
             **core_manifest,
             "coreArchiveFilename": CORE_ARCHIVE_FILENAME,
             "coreArchiveSize": archive_path.stat().st_size,
-            "coreArchiveSha256": _file_sha256(archive_path),
+            "coreArchiveSha256": archive_sha256,
             "coreArchiveInventorySha256": inventory_sha256,
             "coreArchiveEntryCount": entry_count,
         }
         _atomic_json(temporary / "manifest.json", published)
-        _validate_core_cache_entry(
-            project_dir,
-            environment,
-            core_input_key,
-            entry_dir=temporary,
-            require_read_only=False,
-        )
         if os.path.lexists(entry):
             raise GeneratedSdkconfigError(
                 "refusing to replace an existing immutable core-cache entry"
@@ -2182,6 +2467,28 @@ def _cached_defaults_match(
     return _active_core_matches(project_dir, environment, manifest)
 
 
+def validate_incremental_sdkconfigs(
+    project_dir: Path, environment: str, core_input_key: str
+) -> bool:
+    """Check generated SDK inputs still match the verified core cache."""
+    defaults, environment_config = _sdkconfig_paths(project_dir, environment)
+    if not _is_generated_sdkconfig(defaults):
+        return False
+    try:
+        manifest = _validate_core_cache_entry(project_dir, environment, core_input_key)
+    except GeneratedSdkconfigError:
+        return False
+    if manifest.get("sdkconfigDefaultsSha256") != _file_sha256(defaults):
+        return False
+    expected_environment_hash = manifest.get("environmentSdkconfigSha256")
+    if expected_environment_hash is None:
+        return not os.path.lexists(environment_config)
+    return (
+        _is_generated_sdkconfig(environment_config)
+        and _file_sha256(environment_config) == expected_environment_hash
+    )
+
+
 def recognized_generated_sdkconfigs(
     project_dir: Path, environment: str
 ) -> tuple[Path, ...]:
@@ -2212,6 +2519,27 @@ def recognized_generated_sdkconfigs(
             continue
         recognized.append(path)
     return tuple(recognized)
+
+
+def incremental_sdkconfigs_match(
+    project_dir: Path,
+    environment: str,
+    expected_core_input_key: str,
+) -> bool:
+    """Cheaply confirm preserved sidecars still match an incremental build."""
+    defaults, environment_config = _sdkconfig_paths(project_dir, environment)
+    recognized = recognized_generated_sdkconfigs(project_dir, environment)
+    if defaults not in recognized:
+        return False
+    if (
+        os.path.lexists(environment_config)
+        and environment_config not in recognized
+    ):
+        return False
+    for path in recognized:
+        if _is_tracked(project_dir, path):
+            return False
+    return _core_input_key(project_dir, environment) == expected_core_input_key
 
 
 def remove_generated_sdkconfigs(
@@ -2478,6 +2806,13 @@ def record_generated_sdkconfig_defaults(
     else:
         environment_hash = None
 
+    source_identity = current_source_identity(project_dir, environment)
+    manifest_path = _build_manifest_path(project_dir, environment)
+    if FULL_GIT_SHA.fullmatch(source_identity) is None:
+        if manifest_path.is_file() or manifest_path.is_symlink():
+            manifest_path.unlink()
+        return None
+
     core_attestation = _core_attestation(project_dir, environment)
     runtime_provenance = _runtime_provenance()
     core_input_key = _core_input_key(project_dir, environment)
@@ -2486,7 +2821,6 @@ def record_generated_sdkconfig_defaults(
         or runtime_provenance is None
         or core_input_key is None
     ):
-        manifest_path = _build_manifest_path(project_dir, environment)
         if manifest_path.is_file() or manifest_path.is_symlink():
             manifest_path.unlink()
         return None
@@ -2558,12 +2892,6 @@ def record_generated_sdkconfig_defaults(
     else:
         core_manifest = core_manifest_base
 
-    source_identity = current_source_identity(project_dir, environment)
-    manifest_path = _build_manifest_path(project_dir, environment)
-    if FULL_GIT_SHA.fullmatch(source_identity) is None:
-        if manifest_path.is_file() or manifest_path.is_symlink():
-            manifest_path.unlink()
-        return None
     if existing_core is None:
         if core_cache_status == "hit":
             raise GeneratedSdkconfigError(
@@ -2591,7 +2919,7 @@ def record_generated_sdkconfig_defaults(
         "sourceIdentity": source_identity,
         "sourceDateEpoch": source_date_epoch,
         "buildTimestamp": build_timestamp,
-        "uploadEligible": environment != SIMULATOR_ENVIRONMENT,
+        "uploadEligible": environment not in SIMULATOR_ENVIRONMENTS,
         "coreCache": core_cache_status,
         **firmware_artifacts,
     }

@@ -30,7 +30,7 @@ struct GeoPoint {
   int32_t lon; // Longitude * 1,000,000 (microdegrees)
 };
 
-static constexpr size_t ROUTE_SNAPSHOT_MAX_POINTS = 128;
+static constexpr size_t ROUTE_SNAPSHOT_MAX_POINTS = 256;
 
 /** Immutable, bounded copy captured by the UI before a render job starts. */
 struct RouteSnapshot {

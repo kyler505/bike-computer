@@ -1,4 +1,5 @@
 // Host peripherals for the production receiver + position source.
+#include "board/board_gnss.hpp"
 #include "position_source/gnss_receiver.hpp"
 #include "gps/gps_sample_timing.hpp"
 #include "power/shutdown_barrier_policy.hpp"
@@ -9,8 +10,6 @@
 #include <cstdio>
 #include <type_traits>
 namespace board {
-enum class GnssTransport { uart, i2c, none };
-enum class GnssModule { quectelLc76g, none };
 namespace gnss {
 constexpr auto transport = GnssTransport::i2c;
 constexpr auto module = GnssModule::quectelLc76g;

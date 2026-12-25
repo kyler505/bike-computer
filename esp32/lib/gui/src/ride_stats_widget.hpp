@@ -60,7 +60,8 @@ inline Presentation make(Widget widget,
     return presentation;
   case Widget::Speed:
     presentation.title = tr(ended ? Text::RideAverageSpeed : Text::RideSpeed);
-    presentation.unit = "km/h";
+    presentation.unit =
+        ride_telemetry_presenter::usesImperialUnits() ? "mph" : "km/h";
     presentation.kind = PresentationKind::Scalar;
     if (ended) {
       ride_telemetry_presenter::formatAverageSpeed(
@@ -187,7 +188,8 @@ inline Presentation make(Widget widget,
     return presentation;
   case Widget::AverageSpeed:
     presentation.title = tr(Text::RideAverageSpeed);
-    presentation.unit = "km/h";
+    presentation.unit =
+        ride_telemetry_presenter::usesImperialUnits() ? "mph" : "km/h";
     presentation.kind = PresentationKind::Scalar;
     ride_telemetry_presenter::formatAverageSpeed(
         model, presentation.value.data(), presentation.value.size());
@@ -195,7 +197,8 @@ inline Presentation make(Widget widget,
     return presentation;
   case Widget::MaximumSpeed:
     presentation.title = tr(Text::RideMaximumSpeed);
-    presentation.unit = "km/h";
+    presentation.unit =
+        ride_telemetry_presenter::usesImperialUnits() ? "mph" : "km/h";
     presentation.kind = PresentationKind::Scalar;
     ride_telemetry_presenter::formatMaximumSpeed(
         model, presentation.value.data(), presentation.value.size());
